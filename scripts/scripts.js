@@ -27,7 +27,8 @@ import {
   setPageLanguage,
   PATH_PREFIX,
   createSource,
-  getHostname
+  getHostname,
+  decorateAuthoredButtons,
 } from './utils.js';
 
 // Import dataLayer management (available immediately)
@@ -50,38 +51,6 @@ function addPreconnect(origin) {
 }
 
 
-/**
- * Moves all the attributes from a given elmenet to another given element.
- * @param {Element} from the element to copy attributes from
- * @param {Element} to the element to copy attributes to
- */
-export function moveAttributes(from, to, attributes) {
-  if (!attributes) {
-    // eslint-disable-next-line no-param-reassign
-    attributes = [...from.attributes].map(({ nodeName }) => nodeName);
-  }
-  attributes.forEach((attr) => {
-    const value = from.getAttribute(attr);
-    if (value) {
-      to.setAttribute(attr, value);
-      from.removeAttribute(attr);
-    }
-  });
-}
-
-export function isAuthorEnvironment() {
-  if(window?.location?.origin?.includes('author')){
-    return true;
-  }else{
-    return false;
-  }
-  /*
-  if(document.querySelector('*[data-aue-resource]') !== null){
-    return true;
-  }*/
-  //return false;
-}
-
 export function normalizeAemPath(path) {
   if (!path) return path;
   let pathname = path;
@@ -100,10 +69,6 @@ export function normalizeAemPath(path) {
     [, pathname, suffix = ''] = match;
   }
   if (!pathname.startsWith('/content/')) return `${pathname}${suffix}`;
-  if (isAuthorEnvironment()) {
-    const withHtml = pathname.endsWith('.html') ? pathname : `${pathname}.html`;
-    return `${withHtml}${suffix}`;
-  }
   const stripped = pathname.replace(/^\/content\/[^/]+\/language-masters/, '').replace(/\.html$/, '');
   return `${stripped}${suffix}`;
 }
@@ -118,21 +83,6 @@ export function normalizeCategoryValue(value) {
 
   if (!normalized) return '';
   return normalized.charAt(0).toUpperCase() + normalized.slice(1);
-}
-
-/**
- * Move instrumentation attributes from a given element to another given element.
- * @param {Element} from the element to copy attributes from
- * @param {Element} to the element to copy attributes to
- */
-export function moveInstrumentation(from, to) {
-  moveAttributes(
-    from,
-    to,
-    [...from.attributes]
-      .map(({ nodeName }) => nodeName)
-      .filter((attr) => attr.startsWith('data-aue-') || attr.startsWith('data-richtext-')),
-  );
 }
 
 /**
@@ -282,45 +232,6 @@ function decorateButtons(main) {
   libDecorateButtons(main);
 }
 
-export function decorateTitleAlignment(container) {
-  const scope = container || document;
-  const processed = new Set();
-  const wrappers = [];
-
-  scope.querySelectorAll('[data-aue-model="title"]').forEach((el) => wrappers.push(el));
-  scope.querySelectorAll('[data-aue-prop="alignment"]').forEach((el) => {
-    const wrapper = el.closest('[data-aue-resource]');
-    if (wrapper) wrappers.push(wrapper);
-  });
-
-  wrappers.forEach((wrapper) => {
-    if (!wrapper || processed.has(wrapper)) return;
-    processed.add(wrapper);
-
-    const titleEl = wrapper.querySelector('h1, h2, h3, h4, h5, h6, [data-aue-prop="title"]');
-    if (!titleEl) return;
-
-    const alignmentSource = wrapper.querySelector('[data-aue-prop="alignment"]');
-    const alignment = (
-      alignmentSource?.getAttribute('data-aue-value')
-      || alignmentSource?.getAttribute('value')
-      || alignmentSource?.textContent
-      || wrapper.getAttribute('data-alignment')
-      || wrapper.dataset?.alignment
-      || ''
-    ).trim().toLowerCase();
-
-    wrapper.classList.remove('title--alignment-left', 'title--alignment-center', 'title--alignment-right');
-    titleEl.classList.remove('title--alignment-left', 'title--alignment-center', 'title--alignment-right');
-
-    if (['left', 'center', 'right'].includes(alignment)) {
-      const alignmentClass = `title--alignment-${alignment}`;
-      wrapper.classList.add(alignmentClass);
-      titleEl.classList.add(alignmentClass);
-    }
-  });
-}
-
 /**
  * Decorates the main element.
  * @param {Element} main The main element
@@ -332,7 +243,9 @@ export function decorateMain(main) {
   decorateIcons(main);
   buildAutoBlocks(main);
   decorateSections(main);
-  decorateTitleAlignment(main);
+  main.querySelectorAll('.default-content-wrapper').forEach((wrapper) => {
+    decorateAuthoredButtons(wrapper, { plainLinks: false });
+  });
   // Apply section background images as soon as section metadata (e.g. data-image) is set
   decorateSectionImages(document);
   decorateBlocks(main);

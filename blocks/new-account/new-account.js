@@ -67,14 +67,14 @@ function setupNewAccountFormPrefill(form) {
 function applyButtonConfigToSubmitButton(block, config) {
   const submitButton = block.querySelector("form button[type='submit']");
   if (!submitButton) return;
-  const eventType = config.buttoneventtype;
+  const eventType = config['event-type'];
   const normalizedEvent = eventType && String(eventType).trim();
   if (normalizedEvent) submitButton.dataset.buttonEventType = normalizedEvent;
-  const webhookUrl = config.buttonwebhookurl;
+  const webhookUrl = config['webhook-url'];
   if (webhookUrl && String(webhookUrl).trim()) submitButton.dataset.buttonWebhookUrl = String(webhookUrl).trim();
-  const formId = config.buttonformid;
+  const formId = config['form-id'];
   if (formId && String(formId).trim()) submitButton.dataset.buttonFormId = String(formId).trim();
-  const buttonData = config.buttondata;
+  const buttonData = config['data-url'];
   if (buttonData && String(buttonData).trim()) submitButton.dataset.buttonData = String(buttonData).trim();
 }
 
@@ -350,12 +350,12 @@ export default async function decorate(block) {
   const config = readBlockConfig(block) || {};
 
   newAccountWizardName =
-    (config.formname ?? config['form-name'] ?? '')
+    (config['form-name'] ?? '')
       .toString()
       .trim() || 'new-account-application';
 
   newAccountWizardTitle =
-    (config.formtitle ?? config['form-title'] ?? '')
+    (config['form-title'] ?? '')
       .toString()
       .trim() || 'New Account Application';
 
@@ -382,7 +382,7 @@ export default async function decorate(block) {
 
   setTimeout(() => {
     applyButtonConfigToSubmitButton(block, config, 'new-account-form-submit');
-    attachSubmitHandler(block, config.redirecturl);
+    attachSubmitHandler(block, config.redirect);
     const form = block.querySelector('form');
     if (form) {
       setupNewAccountFormPrefill(form);

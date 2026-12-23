@@ -82,18 +82,6 @@ body.securbank-theme .hero h6, body.securbank-theme .hero p strong {
   display: none;
 }
 
-/* UE Text Color – when set in editor, override all hero text */
-.hero.hero--custom-text-color h1,
-.hero.hero--custom-text-color h2,
-.hero.hero--custom-text-color h3,
-.hero.hero--custom-text-color h4,
-.hero.hero--custom-text-color h5,
-.hero.hero--custom-text-color h6,
-.hero.hero--custom-text-color p,
-.hero.hero--custom-text-color .button-container a {
-  color: var(--hero-text-color);
-}
-
 /* --------------------------
    Hero Background Image
 --------------------------- */
@@ -558,7 +546,6 @@ picture {
 
 /* --------------------------
    Banner-like: Alignment, vertical alignment, full width
-   (UE Text options: alignment, vertical alignment, height, text color)
 --------------------------- */
 
 /* Alignment (horizontal) – whole text section */
@@ -634,40 +621,11 @@ picture {
   box-sizing: border-box;
 }
 
-/* Hide new button/CTA and UE Text style fields so they don't appear in HTML */
-.hero [data-aue-prop="eventType"],
-.hero [data-aue-prop="webhookUrl"],
-.hero [data-aue-prop="formId"],
-.hero [data-aue-prop="data"],
-.hero [data-aue-prop="alignment"],
-.hero [data-aue-prop="verticalalignment"],
-.hero [data-aue-prop="height"],
-.hero [data-aue-prop="color"],
-.hero [data-aue-prop="isfullwidth"],
-.hero [data-aue-prop="textUppercase"],
-.hero [data-aue-prop="backgroundcolor"],
-.hero [data-aue-prop="backgroundColor"],
-.hero [data-aue-prop="backgroundColorOnHover"],
-.hero [data-aue-prop="textColor"],
-.hero [data-aue-prop="textColorOnHover"],
-.hero [data-aue-prop="borderColor"],
-.hero [data-aue-prop="borderColorOnHover"],
-.hero [data-aue-prop="borderWidth"],
-.hero [data-aue-prop="customStyles"],
-.hero [data-aue-prop="textoverlay"] {
-  display: none !important;
+/* Banner heights */
+main .hero.block.image-background-text-left {
+  min-height: 350px;
 }
-.hero div:has(> [data-aue-prop="eventType"]),
-.hero div:has(> [data-aue-prop="webhookUrl"]),
-.hero div:has(> [data-aue-prop="formId"]),
-.hero div:has(> [data-aue-prop="data"]),
-.hero div:has(> [data-aue-prop="alignment"]),
-.hero div:has(> [data-aue-prop="verticalalignment"]),
-.hero div:has(> [data-aue-prop="height"]),
-.hero div:has(> [data-aue-prop="color"]),
-.hero div:has(> [data-aue-prop="isfullwidth"]),
-.hero div:has(> [data-aue-prop="backgroundcolor"]),
-.hero div:has(> [data-aue-prop="customStyles"]),
-.hero div:has(> [data-aue-prop="textoverlay"]) {
-  display: none !important;
+
+main .hero.block.image-background-text-left.tall {
+  min-height: 600px;
 }

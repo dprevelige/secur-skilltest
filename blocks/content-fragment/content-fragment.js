@@ -1,5 +1,4 @@
 import { getMetadata } from '../../scripts/aem.js';
-import { isAuthorEnvironment, moveInstrumentation } from '../../scripts/scripts.js';
 import { getHostname, mapAemPathToSitePath } from '../../scripts/utils.js';
 import { readBlockConfig } from '../../scripts/aem.js';
 
@@ -17,7 +16,6 @@ export default async function decorate(block) {
 	
   const hostnameFromPlaceholders = await getHostname();
 	const hostname = hostnameFromPlaceholders ? hostnameFromPlaceholders : getMetadata('hostname');
-  const aemauthorurl = getMetadata('authorurl') || '';
 	
   const aempublishurl = hostname?.replace('author', 'publish')?.replace(/\/$/, '');  
 	
@@ -40,16 +38,9 @@ export default async function decorate(block) {
   const ctaStyle = block.querySelector(':scope div:nth-child(5) > div')?.textContent?.trim() || 'button';
 
   block.innerHTML = '';
-  const isAuthor = isAuthorEnvironment();
 
 	// Prepare request configuration based on environment
-	const requestConfig = isAuthor 
-  ? {
-      url: `${aemauthorurl}${CONFIG.GRAPHQL_QUERY};path=${contentPath};variation=${variationname};ts=${Date.now()}`,
-      method: 'GET',
-      headers: { 'Content-Type': 'application/json' }
-    }
-  : {
+	const requestConfig = {
       url: `${CONFIG.WRAPPER_SERVICE_URL}`,
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -73,8 +64,7 @@ export default async function decorate(block) {
 	          error: error.message,
 	          stack: error.stack,
 	          contentPath,
-	          variationname,
-	          isAuthor
+	          variationname
         	});
           block.innerHTML = '';
           return; // Exit early if response is not ok
@@ -88,8 +78,7 @@ export default async function decorate(block) {
 	          error: error.message,
 	          stack: error.stack,
 	          contentPath,
-	          variationname,
-	          isAuthor
+	          variationname
         	});
           block.innerHTML = '';
           return;
@@ -106,10 +95,7 @@ export default async function decorate(block) {
           block.innerHTML = '';
           return; // Exit early if no valid data
         }
-        // Set up block attributes
-        const itemId = `urn:aemconnection:${contentPath}/jcr:content/data/${variationname}`;
-        block.setAttribute('data-aue-type', 'container');
-        const imgUrl = isAuthor ? cfReq.bannerimage?._authorUrl : cfReq.bannerimage?._publishUrl;
+        const imgUrl = cfReq.bannerimage?._publishUrl;
 
         // Determine the layout style
         const isImageLeft = displayStyle === 'image-left';
@@ -145,46 +131,39 @@ export default async function decorate(block) {
         if (cta) {
           if (typeof cta === 'string') {
             // Absolute URL vs repository path
-            ctaHref = /^https?:\/\//i.test(cta) ? cta : `${isAuthor ? (aemauthorurl || '') : (aempublishurl || '')}${cta}`;
+            ctaHref = /^https?:\/\//i.test(cta) ? cta : `${aempublishurl || ''}${cta}`;
           } else if (typeof cta === 'object') {
-            const authorUrl = cta._authorUrl;
             const publishUrl = cta._publishUrl || cta._url;
             const pathOnly = cta._path;
-            if (isAuthor) {
-              ctaHref = authorUrl || (pathOnly ? `${aemauthorurl || ''}${pathOnly}` : '#');
-            } else {
-              ctaHref = pathOnly;
-            }
+            ctaHref = pathOnly;
           }
         }
 
         // Map content paths to site-relative paths using paths.json on live
-        if (!isAuthor) {
-          try {
-            let candidate = ctaHref;
-            if (/^https?:\/\//i.test(candidate)) {
-              const u = new URL(candidate);
-              candidate = u.pathname;
-            }
-            if (candidate && candidate.startsWith('/content/')) {
-              const mapped = await mapAemPathToSitePath(candidate);
-              if (mapped) ctaHref = mapped;
-            }
-          } catch (e) {
-            // eslint-disable-next-line no-console
-            console.warn('Failed to map CTA via paths.json', e);
+        try {
+          let candidate = ctaHref;
+          if (/^https?:\/\//i.test(candidate)) {
+            const u = new URL(candidate);
+            candidate = u.pathname;
           }
+          if (candidate && candidate.startsWith('/content/')) {
+            const mapped = await mapAemPathToSitePath(candidate);
+            if (mapped) ctaHref = mapped;
+          }
+        } catch (e) {
+          // eslint-disable-next-line no-console
+          console.warn('Failed to map CTA via paths.json', e);
         }
 
-      block.innerHTML = `<div class='banner-content block ${displayStyle}' data-aue-resource=${itemId} data-aue-label=${variationname ||"Elements"} data-aue-type="reference" data-aue-filter="contentfragment" style="${bannerContentStyle}">
-          <div class='banner-detail ${alignment}' style="${bannerDetailStyle}" data-aue-prop="bannerimage" data-aue-label="Main Image" data-aue-type="media" >
-                <h2 data-aue-prop="title" data-aue-label="Title" data-aue-type="text" class='cftitle'>${cfReq?.title}</h2>
-                <h3 data-aue-prop="subtitle" data-aue-label="SubTitle" data-aue-type="text" class='cfsubtitle'>${cfReq?.subtitle}</h3>
+      block.innerHTML = `<div class='banner-content block ${displayStyle}' style="${bannerContentStyle}">
+          <div class='banner-detail ${alignment}' style="${bannerDetailStyle}" >
+                <h2 class='cftitle'>${cfReq?.title}</h2>
+                <h3 class='cfsubtitle'>${cfReq?.subtitle}</h3>
                 
-                <div data-aue-prop="description" data-aue-label="Description" data-aue-type="richtext" class='cfdescription'><p>${cfReq?.description?.plaintext || ''}</p></div>
+                <div class='cfdescription'><p>${cfReq?.description?.plaintext || ''}</p></div>
                  <p class="button-container ${ctaStyle}">
-                  <a href="${ctaHref}" data-aue-prop="ctaurl" data-aue-label="Button Link/URL" data-aue-type="reference"  target="_blank" rel="noopener" data-aue-filter="page" class='button'>
-                    <span data-aue-prop="ctalabel" data-aue-label="Button Label" data-aue-type="text">
+                  <a href="${ctaHref}"  target="_blank" rel="noopener" class='button'>
+                    <span>
                       ${cfReq?.ctalabel}
                     </span>
                   </a>
@@ -200,16 +179,9 @@ export default async function decorate(block) {
           error: error.message,
           stack: error.stack,
           contentPath,
-          variationname,
-          isAuthor
+          variationname
         });
         block.innerHTML = '';
       }
 
-	/*
-  if (!isAuthor) {
-    moveInstrumentation(block, null);
-    block.querySelectorAll('*').forEach((elem) => moveInstrumentation(elem, null));
-  }
-	*/
 }

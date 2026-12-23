@@ -18,8 +18,8 @@ const loadEmbed = (block, link, title) => {
 
 export default function decorate(block) {
   const config = readBlockConfig(block) || {};
-  const appUrl = config.url || config.iframeurl || config['iframe-url'] || block.querySelector(':scope > div:first-child')?.textContent?.trim();
-  const iframeTitle = config.title || config['iframe-title'] || 'Embedded content';
+  const appUrl = config.url;
+  const iframeTitle = config.title || 'Embedded content';
 
   if (!appUrl) return;
 

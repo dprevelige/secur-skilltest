@@ -111,13 +111,13 @@ function buildExternalCreditCardFormDef() {
 function applyButtonConfigToSubmitButton(block, config) {
   const submitButton = block.querySelector("form button[type='submit']");
   if (!submitButton) return;
-  const eventType = config.buttoneventtype ?? config['button-event-type'];
+  const eventType = config['event-type'];
   if (eventType && String(eventType).trim()) submitButton.dataset.buttonEventType = String(eventType).trim();
-  const webhookUrl = config.buttonwebhookurl ?? config['button-webhook-url'];
+  const webhookUrl = config['webhook-url'];
   if (webhookUrl && String(webhookUrl).trim()) submitButton.dataset.buttonWebhookUrl = String(webhookUrl).trim();
-  const formId = config.buttonformid ?? config['button-form-id'];
+  const formId = config['form-id'];
   if (formId && String(formId).trim()) submitButton.dataset.buttonFormId = String(formId).trim();
-  const buttonData = config.buttondata ?? config['button-data'];
+  const buttonData = config['data-url'];
   if (buttonData && String(buttonData).trim()) submitButton.dataset.buttonData = String(buttonData).trim();
 }
 
@@ -142,12 +142,12 @@ export default async function decorate(block) {
   block.classList.add('add-external-block');
 
   const cfg = readBlockConfig(block);
-  const v = String(cfg.variant ?? 'account').trim().toLowerCase();
-  const variant = (v === 'credit-card' || v === 'creditcard') ? 'credit-card' : 'account';
+  const variant = block.classList.contains('credit-card') ? 'credit-card' : 'account';
 
   block.textContent = '';
 
   const formDef = buildFormDef(variant);
+  if (cfg.title) formDef.items[0].label.value = cfg.title;
   const formContainer = document.createElement('div');
   formContainer.className = 'add-external-form-wrapper form';
 

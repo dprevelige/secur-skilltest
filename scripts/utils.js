@@ -28,7 +28,6 @@ export const INTERNAL_PAGES = ['/footer', '/nav', '/fragments', '/data', '/draft
 
 let lang;
 import { fetchPlaceholders } from './aem.js';
-import { isAuthorEnvironment } from './scripts.js';
 const DEFAULT_AEM_AUTHOR_HOSTNAME = 'https://author-p189874-e1977911.adobeaemcloud.com';
 
 /**
@@ -41,17 +40,10 @@ const DEFAULT_AEM_AUTHOR_HOSTNAME = 'https://author-p189874-e1977911.adobeaemclo
  */
   export async function getSiteName() {
     try {
-      if(isAuthorEnvironment()){
-          // Fallback to extracting from pathname
-          const { pathname } = window.location;
-          const siteNameFromPath = pathname.split('/content/')[1]?.split('/')[0] || '';
-          return siteNameFromPath;
-      } else {
-        const listOfAllPlaceholdersData = await fetchPlaceholders();
-        const siteName = listOfAllPlaceholdersData?.siteName;
-        if (siteName) {
-          return siteName.replaceAll('/content/', '');
-        }
+      const listOfAllPlaceholdersData = await fetchPlaceholders();
+      const siteName = listOfAllPlaceholdersData?.siteName;
+      if (siteName) {
+        return siteName.replaceAll('/content/', '');
       }
     } catch (error) {
       console.warn('Error fetching placeholders for siteName:', error);
@@ -623,4 +615,26 @@ export function updateLocalStorage(newItems, maxStorageCount = 100) {
 
   localStorage.setItem('rss_feed_cache', JSON.stringify(currentItems));
   return currentItems;
+}
+
+/**
+ * Applies the CTA style that the author chose with text formatting:
+ * bold is a button, italic a secondary button, a plain link stays a link.
+ * @param {Element} container
+ * @param {{plainLinks: boolean}} [options] set plainLinks to false to leave plain links alone
+ */
+export function decorateAuthoredButtons(container, { plainLinks = true } = {}) {
+  container.querySelectorAll('p.button-container').forEach((wrapper) => {
+    const link = wrapper.querySelector('a');
+    if (!link) return;
+    const format = link.closest('strong, em');
+    if (!format && !plainLinks) return;
+    let style = 'cta-link';
+    if (format) {
+      style = format.tagName === 'EM' ? 'cta-button-secondary' : 'cta-button';
+      format.replaceWith(link);
+      link.className = 'button';
+    }
+    wrapper.classList.add(style);
+  });
 }

@@ -1,0 +1,129 @@
+{
+  "data": {
+    "total": 20,
+    "offset": 0,
+    "limit": 20,
+    "data": [
+      {
+        "name": "Hero",
+        "path": "https://content.da.live/dprevelige/secur-skilltest/docs/library/blocks/hero"
+      },
+      {
+        "name": "Cards",
+        "path": "https://content.da.live/dprevelige/secur-skilltest/docs/library/blocks/cards"
+      },
+      {
+        "name": "Product Card",
+        "path": "https://content.da.live/dprevelige/secur-skilltest/docs/library/blocks/product-card"
+      },
+      {
+        "name": "Columns",
+        "path": "https://content.da.live/dprevelige/secur-skilltest/docs/library/blocks/columns"
+      },
+      {
+        "name": "Add External",
+        "path": "https://content.da.live/dprevelige/secur-skilltest/docs/library/blocks/add-external"
+      },
+      {
+        "name": "Child Account Application",
+        "path": "https://content.da.live/dprevelige/secur-skilltest/docs/library/blocks/child-account-application"
+      },
+      {
+        "name": "Create Account",
+        "path": "https://content.da.live/dprevelige/secur-skilltest/docs/library/blocks/create-account"
+      },
+      {
+        "name": "Credit Card Application Form",
+        "path": "https://content.da.live/dprevelige/secur-skilltest/docs/library/blocks/credit-card-application-form"
+      },
+      {
+        "name": "Get Offer",
+        "path": "https://content.da.live/dprevelige/secur-skilltest/docs/library/blocks/get-offer"
+      },
+      {
+        "name": "Iframe",
+        "path": "https://content.da.live/dprevelige/secur-skilltest/docs/library/blocks/iframe"
+      },
+      {
+        "name": "Insurance",
+        "path": "https://content.da.live/dprevelige/secur-skilltest/docs/library/blocks/insurance"
+      },
+      {
+        "name": "Loan Application Form",
+        "path": "https://content.da.live/dprevelige/secur-skilltest/docs/library/blocks/loan-application-form"
+      },
+      {
+        "name": "Loan Calculator",
+        "path": "https://content.da.live/dprevelige/secur-skilltest/docs/library/blocks/loan-calculator"
+      },
+      {
+        "name": "Name Change Request",
+        "path": "https://content.da.live/dprevelige/secur-skilltest/docs/library/blocks/name-change-request"
+      },
+      {
+        "name": "New Account",
+        "path": "https://content.da.live/dprevelige/secur-skilltest/docs/library/blocks/new-account"
+      },
+      {
+        "name": "Search",
+        "path": "https://content.da.live/dprevelige/secur-skilltest/docs/library/blocks/search"
+      },
+      {
+        "name": "Set Up Auto Save",
+        "path": "https://content.da.live/dprevelige/secur-skilltest/docs/library/blocks/set-up-auto-save"
+      },
+      {
+        "name": "Sign In",
+        "path": "https://content.da.live/dprevelige/secur-skilltest/docs/library/blocks/sign-in"
+      },
+      {
+        "name": "Transfer Funds",
+        "path": "https://content.da.live/dprevelige/secur-skilltest/docs/library/blocks/transfer-funds"
+      },
+      {
+        "name": "Section Metadata",
+        "path": "https://content.da.live/dprevelige/secur-skilltest/docs/library/blocks/section-metadata"
+      }
+    ]
+  },
+  "options": {
+    "total": 3,
+    "offset": 0,
+    "limit": 3,
+    "data": [
+      {
+        "blocks": "create-account",
+        "key": "show address",
+        "values": "Yes=true|No=false"
+      },
+      {
+        "blocks": "create-account",
+        "key": "show loyalty program",
+        "values": "Yes=true|No=false"
+      },
+      {
+        "blocks": "create-account",
+        "key": "show communication preferences",
+        "values": "Yes=true|No=false"
+      }
+    ]
+  },
+  "editor": {
+    "total": 1,
+    "offset": 0,
+    "limit": 1,
+    "data": [
+      {
+        "block": "cards",
+        "property": "multi"
+      }
+    ]
+  },
+  ":version": 3,
+  ":names": [
+    "data",
+    "options",
+    "editor"
+  ],
+  ":type": "multi-sheet"
+}

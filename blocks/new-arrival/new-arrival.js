@@ -1,8 +1,7 @@
 import { readBlockConfig, createLumaProductImagePicture, fetchPlaceholders } from "../../scripts/aem.js";
-import { isAuthorEnvironment, normalizeCategoryValue } from "../../scripts/scripts.js";
-import { getEnvironmentValue, getHostname } from "../../scripts/utils.js";
+import { normalizeCategoryValue } from "../../scripts/scripts.js";
+import { getEnvironmentValue } from "../../scripts/utils.js";
 
-const AUTHOR_GRAPHQL_BASE = "/graphql/execute.json/dsn-eds-configuration/";
 const PUBLISH_GRAPHQL_PROXY_ENDPOINT = "https://275323-918sangriatortoise.adobeioruntime.net/api/v1/web/dx-excshell-1/fetch-product-information";
 const DEFAULT_GRAPHQL_QUERY_NAME = "productsListByPath";
 
@@ -12,17 +11,8 @@ async function getGraphQLQueryName() {
   const placeholders = await fetchPlaceholders().catch(() => ({}));
   return placeholders?.productListQueryName?.trim() || DEFAULT_GRAPHQL_QUERY_NAME;
 }
-let newArrivalAuthorBasePromise;
 let newArrivalPublishEnvironmentPromise;
 
-async function getNewArrivalAuthorBase() {
-  if (!newArrivalAuthorBasePromise) {
-    newArrivalAuthorBasePromise = getHostname()
-      .then((hostname) => (hostname || window.location.origin || "").replace(/\/$/, ""))
-      .catch(() => (window.location.origin || "").replace(/\/$/, ""));
-  }
-  return newArrivalAuthorBasePromise;
-}
 
 async function getNewArrivalPublishEnvironment() {
   if (!newArrivalPublishEnvironmentPromise) {
@@ -31,7 +21,7 @@ async function getNewArrivalPublishEnvironment() {
   return newArrivalPublishEnvironmentPromise;
 }
 
-function buildCard(item, isAuthor) {
+function buildCard(item) {
   const { id, sku, name, damImageURL = {}, category = [], image = {} } = item || {};
   const imageData = Object.keys(damImageURL).length ? damImageURL : image;
   const productId = sku || id;
@@ -69,9 +59,7 @@ function buildCard(item, isAuthor) {
       }
 
       // On author add .html extension, on publish don't
-      const productPath = isAuthor
-        ? `${basePath}/product.html`
-        : `${basePath}/product`;
+      const productPath = `${basePath}/product`;
       window.location.href = `${productPath}?productId=${encodeURIComponent(
         productId
       )}`;
@@ -81,7 +69,6 @@ function buildCard(item, isAuthor) {
   let picture = null;
   if (imageData && (imageData._dynamicUrl || imageData._publishUrl || imageData._authorUrl)) {
     picture = createLumaProductImagePicture(imageData, name || "Product image", {
-      isAuthor,
       eager: false,
     });
   }
@@ -107,17 +94,14 @@ function buildCard(item, isAuthor) {
   return card;
 }
 
-async function fetchProducts(path, isAuthor) {
+async function fetchProducts(path) {
   try {
     if (!path) return [];
-    const [authorBase, environment, queryName] = await Promise.all([
-      getNewArrivalAuthorBase(),
+    const [environment, queryName] = await Promise.all([
       getNewArrivalPublishEnvironment(),
       getGraphQLQueryName(),
     ]);
-    const url = isAuthor
-      ? `${authorBase}${AUTHOR_GRAPHQL_BASE}${queryName};_path=${path}`
-      : `${PUBLISH_GRAPHQL_PROXY_ENDPOINT}?endpoint=${queryName}${environment ? `&environment=${environment}` : ''}&_path=${path}`;
+    const url = `${PUBLISH_GRAPHQL_PROXY_ENDPOINT}?endpoint=${queryName}${environment ? `&environment=${environment}` : ''}&_path=${path}`;
     const resp = await fetch(url, {
       method: "GET",
       headers: {
@@ -478,7 +462,6 @@ function createVerticalLayout(block, cards) {
 
 export default async function decorate(block) {
   // Check if we're in author environment
-  const isAuthor = isAuthorEnvironment();
 
   // Extract folder path from Universal Editor authored markup
   let folderHref =
@@ -518,7 +501,7 @@ export default async function decorate(block) {
   block.innerHTML = "";
 
   // Fetch all products
-  const allProducts = await fetchProducts(folderHref, isAuthor);
+  const allProducts = await fetchProducts(folderHref);
 
   // eslint-disable-next-line no-console
   console.log("New Arrival - All products fetched:", allProducts.length);
@@ -557,7 +540,7 @@ export default async function decorate(block) {
     return;
   }
 
-  const cards = filteredProducts.map((item) => buildCard(item, isAuthor));
+  const cards = filteredProducts.map((item) => buildCard(item));
 
   if (isVertical) {
     createVerticalLayout(block, cards);

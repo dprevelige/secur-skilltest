@@ -111,14 +111,14 @@ const CREDIT_CARD_APPLICATION_FORM_GREY = '#e5e7eb';
 function applyButtonConfigToSubmitButton(block, config) {
   const submitButton = block.querySelector("form button[type='submit']");
   if (!submitButton) return;
-  const eventType = config.buttoneventtype;
+  const eventType = config['event-type'];
   const normalizedEvent = eventType && String(eventType).trim();
   if (normalizedEvent) submitButton.dataset.buttonEventType = normalizedEvent;
-  const webhookUrl = config.buttonwebhookurl;
+  const webhookUrl = config['webhook-url'];
   if (webhookUrl && String(webhookUrl).trim()) submitButton.dataset.buttonWebhookUrl = String(webhookUrl).trim();
-  const formId = config.buttonformid;
+  const formId = config['form-id'];
   if (formId && String(formId).trim()) submitButton.dataset.buttonFormId = String(formId).trim();
-  const buttonData = config.buttondata;
+  const buttonData = config['data-url'];
   if (buttonData && String(buttonData).trim()) submitButton.dataset.buttonData = String(buttonData).trim();
 }
 
@@ -281,12 +281,12 @@ export default async function decorate(block) {
   const config = readBlockConfig(block) || {};
 
   creditCardApplicationFormWizardTitle =
-  (config.formtitle ?? config['form-title'] ?? '')
+  (config['form-title'] ?? '')
     .toString()
     .trim() || 'Credit Card Application';
 
   creditCardApplicationFormWizardName =
-    (config.formname ?? config['form-name'] ?? '')
+    (config['form-name'] ?? '')
       .toString()
       .trim() || 'credit-card-application';
     [...block.children].forEach((row) => { row.style.display = 'none'; });
@@ -316,7 +316,7 @@ export default async function decorate(block) {
 
   setTimeout(() => {
     applyButtonConfigToSubmitButton(block, config, 'form-submit');
-    attachCreditCardApplicationFormSubmitHandler(block, config.redirecturl);
+    attachCreditCardApplicationFormSubmitHandler(block, config.redirect);
     const form = block.querySelector('form');
     if (form) {
       setupCreditCardApplicationFormPrefill(form);

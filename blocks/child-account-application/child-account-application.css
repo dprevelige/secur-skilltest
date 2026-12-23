@@ -244,20 +244,6 @@ main .child-account-application select {
   cursor: not-allowed;
 }
 
-.child-account-application [data-aue-prop="buttoneventtype"],
-.child-account-application [data-aue-prop="buttonwebhookurl"],
-.child-account-application [data-aue-prop="buttonformid"],
-.child-account-application [data-aue-prop="buttondata"] {
-  display: none !important;
-}
-
-.child-account-application div:has(> [data-aue-prop="buttoneventtype"]),
-.child-account-application div:has(> [data-aue-prop="buttonwebhookurl"]),
-.child-account-application div:has(> [data-aue-prop="buttonformid"]),
-.child-account-application div:has(> [data-aue-prop="buttondata"]) {
-  display: none !important;
-}
-
 @media (width <= 768px) {
   main .child-account-application {
     padding: 40px 20px;

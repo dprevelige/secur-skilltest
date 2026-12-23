@@ -6,7 +6,7 @@ import {
   getNavigationMenu, formatNavigationJsonData,
 } from './navigation.js';
 import {
-  getLanguage, getSiteName, TAG_ROOT, PATH_PREFIX, SUPPORTED_LANGUAGES, computeLocalizedUrl, discoverLanguagesFromPlaceholders,
+  getLanguage, getSiteName, TAG_ROOT, SUPPORTED_LANGUAGES, computeLocalizedUrl, discoverLanguagesFromPlaceholders,
 } from '../../scripts/utils.js';
 import {
   button,
@@ -15,8 +15,6 @@ import {
   span,
   a,
 } from '../../scripts/dom-helpers.js';
-
-import { isAuthorEnvironment } from '../../scripts/scripts.js';
 
 // media query match that indicates mobile/tablet width
 const isDesktop = window.matchMedia('(min-width: 900px)');
@@ -303,22 +301,7 @@ const closeSearchOnFocusOut = (e, navTools) => {
 };
 
 async function addLogoLink(langCode) {
-
-  //urn:aemconnection:/content/wknd-universal/language-masters/en/magazine/jcr:content
-  const currentLang = langCode || getLanguage();
-  const aueResource = document.body.getAttribute('data-aue-resource')
-    ?.replace(new RegExp(`^.*?(\\/content.*?\\/${currentLang}).*$`), '$1');
-  
-  let logoLink = '';
-    if(aueResource !== null && aueResource !== undefined && aueResource !== ''){
-      logoLink = aueResource+'.html';
-    } else {
-      if(langCode === 'en') {
-        logoLink = window.location.origin;
-      } else {
-        logoLink = window.location.origin + `/${langCode}`;
-      }
-    }
+  const logoLink = langCode === 'en' ? window.location.origin : `${window.location.origin}/${langCode}`;
 
     try {
       const logoImage = document.querySelector('.nav-brand img');
@@ -352,18 +335,10 @@ async function applyCFTheme(themeCFReference) {
     const decodedThemeCFReference = decodeURIComponent(themeCFReference);
     const hostnameFromPlaceholders = await getHostname();
     const hostname = hostnameFromPlaceholders ? hostnameFromPlaceholders : getMetadata('hostname');
-    const aemauthorurl = getMetadata('authorurl') || '';
     const aempublishurl = hostname?.replace('author', 'publish')?.replace(/\/$/, '');
-    const isAuthor = isAuthorEnvironment();
 
     // Prepare request configuration based on environment
-    const requestConfig = isAuthor 
-      ? {
-          url: `${aemauthorurl}${CONFIG.GRAPHQL_QUERY};path=${decodedThemeCFReference};ts=${Date.now()}`,
-          method: 'GET',
-          headers: { 'Content-Type': 'application/json' }
-        }
-      : {
+    const requestConfig = {
           url: `${CONFIG.WRAPPER_SERVICE_URL}`,
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -565,8 +540,7 @@ function handleSignOut(langCode) {
     window.updateDataLayer({ page: {}, product: {}, mortgage: {}, partnerData: {}, project: { id: 'securfinancial2' }, wizard: {} }, true);
   }
 
-  const homeSuffix = isAuthorEnvironment() ? '.html' : '';
-  const homeUrl = langCode === "en" ? `/${homeSuffix}` : `/${langCode}${homeSuffix}`;
+  const homeUrl = langCode === "en" ? '/' : `/${langCode}`;
   window.location.href = homeUrl;
 }
 
@@ -582,11 +556,7 @@ function addLumaCartIcon(container, langCode) {
     return;
   }
 
-  const isAuthor = isAuthorEnvironment();
-  const suffix = isAuthor ? '.html' : '';
-  const cartHref = isAuthor
-    ? `/content/${siteName}${PATH_PREFIX}/${langCode}/cart.html`
-    : `/${langCode}/cart`;
+  const cartHref = `/${langCode}/cart`;
   const cartLink = document.createElement('a');
   cartLink.href = cartHref;
   cartLink.className = 'cart-icon';
@@ -629,17 +599,12 @@ export default async function decorate(block) {
   
 
   
-  const navMeta = getMetadata('nav');
   const langCode = getLanguage();
   console.log("langCode :"+langCode);
 
-   const isAuthor = isAuthorEnvironment();
   let navPath = getSitesFragmentPath('nav');
   if (!navPath) {
     navPath = `/${langCode}/nav`;
-    if (isAuthor) {
-      navPath = navMeta ? new URL(navMeta, window.location).pathname : `/content/${siteName}${PATH_PREFIX}/${langCode}/nav`;
-    }
   }
    
 
@@ -716,9 +681,7 @@ export default async function decorate(block) {
       createUserProfile(targetContainer, langCode, true);
     } else if (!targetContainer.querySelector('.sign-in-btn')) {
       const signInLink = document.createElement('a');
-      signInLink.href = isAuthor
-        ? `/content/${siteName}${PATH_PREFIX}/${langCode}/sign-in.html`
-        : `/${langCode}/sign-in`;
+      signInLink.href = `/${langCode}/sign-in`;
       signInLink.className = 'sign-in-btn';
       signInLink.textContent = 'Sign in';
       signInLink.title = 'Sign-In';

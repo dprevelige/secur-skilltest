@@ -1,20 +1,13 @@
-import { resolveAnchorValue, toClassName } from '../../scripts/aem.js';
+import { toClassName } from '../../scripts/aem.js';
+import { decorateAuthoredButtons } from '../../scripts/utils.js';
 
 /*
  * Product Card
- * All content is authored in the block (no content fragment / GraphQL lookup).
- * Rows are key / value pairs:
- *   image        | picture (optional)
- *   title        | product name
- *   description  | rich text
- *   product-id   | product SKU, appended to the CTA link as ?productId= (optional)
- *   category     | product category, used for the data layer (optional)
- *   layout       | side-by-side | stacked | compact-stacked-card
- *   buttonText   | CTA label
- *   link         | CTA link
- *   ctastyle     | button | button-secondary | button-dark | link | default
- *   hideDescription, addBorder | true / false
- *   buttonEventType | data-button-event-type for the CTA (optional)
+ *   row 1: picture (may be empty)
+ *   row 2: heading, description, link
+ *   then:  product id | value   appended to the link as ?productId=
+ *          category   | value   used for the data layer
+ * Options: side-by-side, reverse, compact, bordered. The default is stacked.
  */
 
 function revealProductCardWrapper(block) {
@@ -22,46 +15,30 @@ function revealProductCardWrapper(block) {
   if (wrapperElement) wrapperElement.classList.add('show');
 }
 
-/** Map each key/value row to { key: valueCell } (keys normalized like readBlockConfig). */
-function readRows(block) {
-  const rows = {};
-  [...block.children].forEach((row) => {
-    const [keyCell, valueCell] = row.children;
-    if (!keyCell || !valueCell) return;
-    const key = toClassName(keyCell.textContent);
-    if (key) rows[key] = valueCell;
+function readProduct(block) {
+  const [imageRow, contentRow, ...settingRows] = block.children;
+  const settings = {};
+  settingRows.forEach((row) => {
+    const [key, value] = row.children;
+    if (key && value) settings[toClassName(key.textContent)] = value.textContent.trim();
   });
-  return rows;
-}
-
-function cellText(cell) {
-  return cell ? cell.textContent.trim() : '';
-}
-
-function cellLink(cell) {
-  const anchor = cell?.querySelector('a');
-  return anchor ? resolveAnchorValue(anchor) : cellText(cell);
-}
-
-function readProduct(rows) {
-  const descriptionCell = rows.description;
-  let description = '';
-  if (descriptionCell) {
-    // single-line text arrives without a wrapping paragraph
-    description = descriptionCell.children.length
-      ? descriptionCell.innerHTML.trim()
-      : `<p>${descriptionCell.innerHTML.trim()}</p>`;
-    if (!cellText(descriptionCell)) description = '';
-  }
-  const sku = cellText(rows['product-id'] || rows.productid || rows.sku);
+  const content = contentRow?.firstElementChild;
+  const heading = content?.querySelector('h1, h2, h3, h4, h5, h6');
+  const button = content ? [...content.querySelectorAll('p.button-container')].pop() : null;
+  const description = content
+    ? [...content.children].filter((el) => el !== heading && el !== button) : [];
+  const sku = settings['product-id'] || '';
   return {
     id: sku,
-    name: cellText(rows.title || rows.name),
-    category: cellText(rows.category),
-    description,
+    name: heading?.textContent.trim() || '',
+    category: settings.category || '',
+    description: description.map((el) => el.outerHTML).join(''),
     sku,
-    picture: rows.image?.querySelector('picture') || null,
-    image: rows.image?.querySelector('img') || null,
+    heading,
+    button,
+    descriptionElements: description,
+    picture: imageRow?.querySelector('picture') || null,
+    image: imageRow?.querySelector('img') || null,
   };
 }
 
@@ -156,12 +133,15 @@ function createCard(product, buttonConfig) {
   const body = document.createElement('div');
   body.className = 'product-card-body';
 
-  const name = document.createElement('h3');
-  name.textContent = product.name || 'Product';
+  let name = product.heading;
+  if (name?.tagName !== 'H3') {
+    name = document.createElement('h3');
+    if (product.heading) name.append(...product.heading.childNodes);
+  }
 
   const description = document.createElement('div');
   description.className = 'product-card-description';
-  if (product.description) description.innerHTML = product.description;
+  description.append(...product.descriptionElements);
 
   body.append(name, description);
 
@@ -171,66 +151,31 @@ function createCard(product, buttonConfig) {
   return li;
 }
 
-function isTruthy(value) {
-  return value === true || String(value).trim().toLowerCase() === 'true';
-}
-
-function createButtonFromConfig(config) {
-  if (!config || (!config.text && !config.link)) return null;
-  const container = document.createElement('p');
-  container.className = 'button-container';
-  const styleMap = {
-    button: 'cta-button',
-    'button-secondary': 'cta-button-secondary',
-    'button-dark': 'cta-button-dark',
-    link: 'cta-link',
-    default: 'cta-default',
-  };
-  const mappedStyle = styleMap[config.style] || config.style;
-  if (mappedStyle) container.classList.add(mappedStyle);
-  const anchor = document.createElement('a');
-  anchor.classList.add('button');
-  anchor.textContent = config.text || 'Learn more';
-  if (config.link) anchor.href = config.link;
-  if (config.eventType) anchor.dataset.buttonEventType = config.eventType;
-  container.appendChild(anchor);
-  return { node: container };
-}
-
 export default function decorate(block) {
+  if (block.classList.contains('product-card-block')) return;
   block.classList.add('product-card-block');
   try {
-    const rows = readRows(block);
-    const product = readProduct(rows);
-    const layoutValue = cellText(rows.layout).toLowerCase();
-    const layout = ['side-by-side', 'stacked', 'compact-stacked-card'].includes(layoutValue)
-      ? layoutValue
-      : 'stacked';
-    const hideDescription = isTruthy(cellText(rows.hidedescription));
-    const addBorder = isTruthy(cellText(rows.addborder));
-    const buttonConfig = createButtonFromConfig({
-      text: cellText(rows.buttontext),
-      link: rows.link ? cellLink(rows.link) : '',
-      eventType: cellText(rows.buttoneventtype),
-      style: cellText(rows.ctastyle) || 'default',
-    });
-    block.innerHTML = '';
-
+    const has = (name) => block.classList.contains(name);
+    decorateAuthoredButtons(block);
+    const product = readProduct(block);
+    let layout = 'stacked';
+    if (has('side-by-side')) layout = 'side-by-side';
+    if (has('compact')) layout = 'compact-stacked-card';
     const productPayload = buildDatalayerProductPayload(product);
 
     const wrapper = document.createElement('div');
     wrapper.className = 'cards product-card-block';
     wrapper.classList.add(`product-card-layout-${layout}`);
-    if (hideDescription) wrapper.classList.add('product-card-hide-description');
-    if (addBorder) wrapper.classList.add('product-card-add-border');
+    if (has('compact')) wrapper.classList.add('product-card-hide-description');
+    if (has('compact') || has('bordered')) wrapper.classList.add('product-card-add-border');
     const list = document.createElement('ul');
-    const productButtonConfig = appendProductIdToButton(buttonConfig, product);
-    attachProductDataLayerHandler(productButtonConfig, productPayload);
-    const card = createCard(product, productButtonConfig);
-    makeCardClickable(card, productButtonConfig, productPayload);
+    const button = appendProductIdToButton(product.button ? { node: product.button } : null, product);
+    attachProductDataLayerHandler(button, productPayload);
+    const card = createCard(product, button);
+    makeCardClickable(card, button, productPayload);
     list.append(card);
     wrapper.append(list);
-    block.append(wrapper);
+    block.replaceChildren(wrapper);
   } finally {
     revealProductCardWrapper(block);
   }

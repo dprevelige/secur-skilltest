@@ -1231,8 +1231,7 @@ h1 {
 .title--alignment-left h3,
 .title--alignment-left h4,
 .title--alignment-left h5,
-.title--alignment-left h6,
-.title--alignment-left [data-aue-prop="title"] {
+.title--alignment-left h6 {
   text-align: left;
 }
 
@@ -1242,8 +1241,7 @@ h1 {
 .title--alignment-center h3,
 .title--alignment-center h4,
 .title--alignment-center h5,
-.title--alignment-center h6,
-.title--alignment-center [data-aue-prop="title"] {
+.title--alignment-center h6 {
   text-align: center;
 }
 
@@ -1253,16 +1251,8 @@ h1 {
 .title--alignment-right h3,
 .title--alignment-right h4,
 .title--alignment-right h5,
-.title--alignment-right h6,
-.title--alignment-right [data-aue-prop="title"] {
+.title--alignment-right h6 {
   text-align: right;
-}
-
-[data-aue-model="title"] [data-aue-prop="alignment"],
-.title--alignment-left [data-aue-prop="alignment"],
-.title--alignment-center [data-aue-prop="alignment"],
-.title--alignment-right [data-aue-prop="alignment"] {
-  display: none;
 }
 
 h2 {
@@ -1464,22 +1454,6 @@ main picture:hover::before {
 main .cards-container {
   -webkit-transform: translateZ(0);
   transform: translateZ(0);
-}
-.adobe-ue-edit header, .adobe-ue-preview header {
-  position: initial;
-}
-.adobe-ue-edit main, .adobe-ue-preview main {
-  height: initial;
-  perspective: initial;
-  overflow: initial;
-  min-height: 100px;
-}
-.adobe-ue-edit main .hero-container, .adobe-ue-preview main .hero-container {
-  margin: initial !important;
-  transform: initial;
-}
-.adobe-ue-edit main .cards-container, .adobe-ue-preview main .cards-container {
-  transform: initial;
 }
 /* Parallax effect - End */
 
@@ -1797,10 +1771,6 @@ main .section.bg-image > .default-content-wrapper {
   z-index: 1;
   display: block;
 } */
-
-.adobe-ue-edit header, .adobe-ue-preview header {
-  background: #000;
-}
 
 /* Section background image (data-image) */
 main .section.section-has-bg {

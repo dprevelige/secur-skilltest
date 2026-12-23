@@ -1,5 +1,4 @@
 import { getMetadata } from '../../scripts/aem.js';
-import { isAuthorEnvironment, moveInstrumentation } from '../../scripts/scripts.js';
 import { getHostname } from '../../scripts/utils.js';
 
 /**
@@ -109,23 +108,15 @@ export default async function decorate(block) {
     
     const hostnameFromPlaceholders = await getHostname();
     const hostname = hostnameFromPlaceholders ? hostnameFromPlaceholders : getMetadata('hostname');	
-    const aemauthorurl = getMetadata('authorurl') || '';
     
     const aempublishurl = hostname?.replace('author', 'publish')?.replace(/\/$/, '');  
     
     const persistedquery = '/graphql/execute.json/ref-demo-eds/DynamicMediaTemplateByPath';
 
     const contentPath = block.querySelector("p.button-container > a")?.textContent?.trim();
-    const isAuthor = isAuthorEnvironment();
   
     // Prepare request configuration based on environment
-    const requestConfig = isAuthor 
-    ? {
-        url: `${aemauthorurl}${CONFIG.GRAPHQL_QUERY};path=${contentPath};ts=${Date.now()}`,
-        method: 'GET',
-        headers: { 'Content-Type': 'application/json' }
-      }
-    : {
+    const requestConfig = {
         url: `${CONFIG.WRAPPER_SERVICE_URL}`,
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

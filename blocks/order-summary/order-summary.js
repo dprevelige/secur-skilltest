@@ -1,6 +1,6 @@
 import { dispatchCustomEvent } from "../../scripts/custom-events.js";
 import { readBlockConfig } from "../../scripts/aem.js";
-import { normalizeAemPath, isAuthorEnvironment } from "../../scripts/scripts.js";
+import { normalizeAemPath } from "../../scripts/scripts.js";
 
 /**
  * Generate random purchase order number
@@ -101,7 +101,7 @@ function getNormalizedAemContentPath(path) {
   const p = path.trim();
   if (isFullAemContentPath(p)) return normalizeAemPath(p);
   // Short relative paths (e.g. /en/confirmation) — append .html in author mode
-  return isAuthorEnvironment() ? (p.endsWith('.html') ? p : `${p}.html`) : p.replace(/\.html$/, '');
+  return p.replace(/\.html$/, '');
 }
 
 /**

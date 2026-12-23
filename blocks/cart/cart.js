@@ -1,6 +1,5 @@
 import { createLumaProductImagePicture, createOptimizedPicture, readBlockConfig } from "../../scripts/aem.js";
-import { isAuthorEnvironment } from "../../scripts/scripts.js";
-import { getEnvironmentValue, getHostname } from "../../scripts/utils.js";
+import { getEnvironmentValue } from "../../scripts/utils.js";
 
 function getEmptyCart() {
   return { productCount: 0, products: {}, subTotal: 0, total: 0 };
@@ -47,20 +46,10 @@ function setCartItemQuantity(cart, productId, quantity) {
   };
 }
 
-const AUTHOR_PRODUCTS_ENDPOINT = "/graphql/execute.json/dsn-eds-configuration/productsListByPath;";
 const PUBLISH_GRAPHQL_PROXY_ENDPOINT = "https://275323-918sangriatortoise.adobeioruntime.net/api/v1/web/dx-excshell-1/fetch-product-information";
 const PUBLISH_PRODUCTS_ENDPOINT_KEY = "productsListByPath";
-let cartAuthorBasePromise;
 let cartPublishEnvironmentPromise;
 
-async function getCartAuthorBase() {
-  if (!cartAuthorBasePromise) {
-    cartAuthorBasePromise = getHostname()
-      .then((hostname) => (hostname || window.location.origin || "").replace(/\/$/, ""))
-      .catch(() => (window.location.origin || "").replace(/\/$/, ""));
-  }
-  return cartAuthorBasePromise;
-}
 
 async function getCartPublishEnvironment() {
   if (!cartPublishEnvironmentPromise) {
@@ -163,10 +152,9 @@ function updateQuantity(productId, newQuantity, block) {
  * Build cart item row
  * @param {Object} product - Product data
  * @param {HTMLElement} block - Cart block element
- * @param {boolean} isAuthor - Is author environment
  * @returns {HTMLElement} Cart item row
  */
-function buildCartItem(product, block, isAuthor) {
+function buildCartItem(product, block) {
   const { id, name, image, quantity, price } = product;
 
   const row = document.createElement("div");
@@ -182,7 +170,7 @@ function buildCartItem(product, block, isAuthor) {
 
   if (image) {
     let picture = null;
-    if (!isAuthor && image.startsWith("http")) {
+    if (image.startsWith("http")) {
       picture = document.createElement("picture");
       const img = document.createElement("img");
       img.src = image;
@@ -251,7 +239,6 @@ function buildCartItem(product, block, isAuthor) {
  * @param {Object} cartData - Cart data from dataLayer
  */
 function renderCartItems(block, cartData) {
-  const isAuthor = isAuthorEnvironment();
   const itemsContainer = block.querySelector(".cart-items");
 
   if (!itemsContainer) {
@@ -330,7 +317,7 @@ function renderCartItems(block, cartData) {
 
   // Add items
   productValues.forEach((product) => {
-    const item = buildCartItem(product, block, isAuthor);
+    const item = buildCartItem(product, block);
     itemsContainer.appendChild(item);
   });
 }
@@ -371,7 +358,7 @@ function handleCheckout() {
 
   const currentPath = window.location.pathname;
   const basePath = currentPath.substring(0, currentPath.lastIndexOf("/"));
-  const suffix = isAuthorEnvironment() ? ".html" : "";
+  const suffix = "";
   window.location.href = `${basePath}/checkout${suffix}`;
 }
 
@@ -480,19 +467,15 @@ function buildCartSummary(cartData) {
 /**
  * Fetch all products from a folder
  * @param {string} path - Content fragment folder path
- * @param {boolean} isAuthor - Is author environment
  * @returns {Promise<Array>} - Array of products
  */
-async function fetchAllProducts(path, isAuthor) {
+async function fetchAllProducts(path) {
   try {
     if (!path) {
       return [];
     }
-    const authorBase = await getCartAuthorBase();
     const environment = await getCartPublishEnvironment();
-    const url = isAuthor
-      ? `${authorBase}${AUTHOR_PRODUCTS_ENDPOINT}_path=${path}`
-      : `${PUBLISH_GRAPHQL_PROXY_ENDPOINT}?endpoint=${PUBLISH_PRODUCTS_ENDPOINT_KEY}${environment ? `&environment=${environment}` : ''}&_path=${path}`;
+    const url = `${PUBLISH_GRAPHQL_PROXY_ENDPOINT}?endpoint=${PUBLISH_PRODUCTS_ENDPOINT_KEY}${environment ? `&environment=${environment}` : ''}&_path=${path}`;
     const resp = await fetch(url, {
       method: "GET",
       headers: {
@@ -514,10 +497,9 @@ async function fetchAllProducts(path, isAuthor) {
 /**
  * Build a recommendation card
  * @param {Object} item - Product data
- * @param {boolean} isAuthor - Is author environment
  * @returns {HTMLElement} - Product card
  */
-function buildRecommendationCard(item, isAuthor) {
+function buildRecommendationCard(item) {
   const { id, sku, name, damImageURL = {}, category = [] } = item || {};
   const productId = sku || id || "";
 
@@ -549,9 +531,7 @@ function buildRecommendationCard(item, isAuthor) {
       }
 
       // On author add .html extension, on publish don't
-      const productPath = isAuthor
-        ? `${basePath}/product.html`
-        : `${basePath}/product`;
+      const productPath = `${basePath}/product`;
       window.location.href = `${productPath}?productId=${encodeURIComponent(
         productId
       )}`;
@@ -561,7 +541,6 @@ function buildRecommendationCard(item, isAuthor) {
   let picture = null;
   if (damImageURL && (damImageURL._dynamicUrl || damImageURL._publishUrl || damImageURL._authorUrl)) {
     picture = createLumaProductImagePicture(damImageURL, name || "Product image", {
-      isAuthor,
       eager: false,
     });
   }
@@ -593,10 +572,9 @@ function buildRecommendationCard(item, isAuthor) {
  * Build "You May Also Like" recommendations section
  * @param {Array} allProducts - All products from the folder
  * @param {Object} cartData - Cart data from dataLayer
- * @param {boolean} isAuthor - Is author environment
  * @returns {HTMLElement|null} Recommendations section
  */
-function buildRecommendations(allProducts, cartData, isAuthor) {
+function buildRecommendations(allProducts, cartData) {
   // Get categories from cart products
   const cartProducts = Object.values(cartData.products || {});
   const cartCategories = new Set();
@@ -643,7 +621,7 @@ function buildRecommendations(allProducts, cartData, isAuthor) {
   grid.className = "cart-rec-grid";
 
   recommendations.forEach((product) => {
-    const card = buildRecommendationCard(product, isAuthor);
+    const card = buildRecommendationCard(product);
     grid.append(card);
   });
 
@@ -655,13 +633,11 @@ function buildRecommendations(allProducts, cartData, isAuthor) {
  * Listen for dataLayer updates and refresh cart
  * @param {HTMLElement} block - Cart block element
  * @param {string} folderHref - Product folder path
- * @param {boolean} isAuthor - Is author environment
  * @param {Array} allProducts - Cached products list
  */
 function setupDataLayerListener(
   block,
   folderHref,
-  isAuthor,
   allProducts,
   showYouMayAlsoLikeSection
 ) {
@@ -689,8 +665,7 @@ function setupDataLayerListener(
           // Build new recommendations based on updated cart
           const recommendations = buildRecommendations(
             allProducts,
-            dataLayer.cart,
-            isAuthor
+            dataLayer.cart
           );
           if (recommendations) {
             container.appendChild(recommendations);
@@ -706,7 +681,6 @@ function setupDataLayerListener(
  * @param {HTMLElement} block - The block element
  */
 export default async function decorate(block) {
-  const isAuthor = isAuthorEnvironment();
   const config = readBlockConfig(block) || {};
   const showYouMayAlsoLikeSection =
     config.showyoumayalsolikesection === undefined &&
@@ -775,11 +749,10 @@ export default async function decorate(block) {
   // Fetch products and build recommendations if folder is provided
   let allProducts = [];
   if (folderHref && showYouMayAlsoLikeSection) {
-    allProducts = await fetchAllProducts(folderHref, isAuthor);
+    allProducts = await fetchAllProducts(folderHref);
     const recommendations = buildRecommendations(
       allProducts,
-      currentCart,
-      isAuthor
+      currentCart
     );
     if (recommendations) {
       container.appendChild(recommendations);
@@ -790,7 +763,6 @@ export default async function decorate(block) {
   setupDataLayerListener(
     block,
     folderHref,
-    isAuthor,
     allProducts,
     showYouMayAlsoLikeSection
   );

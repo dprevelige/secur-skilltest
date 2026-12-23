@@ -1,20 +1,20 @@
 import { readBlockConfig } from "../../scripts/aem.js";
 import { dispatchCustomEvent } from "../../scripts/custom-events.js";
 import { syncFormDataLayer, DEFAULT_FORM_FIELD_MAP, attachLiveFormSync, fetchButtonDataSheet } from "../../scripts/form-data-layer.js";
-import { isAuthorEnvironment, normalizeAemPath } from "../../scripts/scripts.js";
+import { normalizeAemPath } from "../../scripts/scripts.js";
 import { getPathDetails } from "../../scripts/utils.js";
 
 function applyButtonConfigToSubmitButton(block, config) {
   const submitButton = block.querySelector("form button[type='submit']");
   if (!submitButton) return;
-  const eventType = config.buttoneventtype ?? config["button-event-type"];
+  const eventType = config['event-type'];
   const normalizedEvent = eventType && String(eventType).trim();
   if (normalizedEvent) submitButton.dataset.buttonEventType = normalizedEvent;
-  const webhookUrl = config.buttonwebhookurl ?? config["button-webhook-url"];
+  const webhookUrl = config['webhook-url'];
   if (webhookUrl && String(webhookUrl).trim()) submitButton.dataset.buttonWebhookUrl = String(webhookUrl).trim();
-  const formId = config.buttonformid ?? config["button-form-id"];
+  const formId = config['form-id'];
   if (formId && String(formId).trim()) submitButton.dataset.buttonFormId = String(formId).trim();
-  const buttonData = config.buttondata ?? config["button-data"];
+  const buttonData = config['data-url'];
   if (buttonData && String(buttonData).trim()) submitButton.dataset.buttonData = String(buttonData).trim();
 }
 
@@ -147,7 +147,7 @@ export default async function decorate(block) {
   setTimeout(() => {
     applyButtonConfigToSubmitButton(block, config, "form.childAccountUpgrade.submitted");
     attachDataLayerUpdaters(block);
-    attachSubmitHandler(block, config.redirecturl);
+    attachSubmitHandler(block, config.redirect);
     const form = block.querySelector("form");
     if (form) {
       syncFormDataLayer(form, DEFAULT_FORM_FIELD_MAP);
@@ -211,11 +211,7 @@ function generateSubmissionId() {
 }
 
 function getSuccessRedirectPath() {
-  const authorPath = "/content/secur-financial/language-masters/en/child-account-application-step-1/child-account-upgrade-submitted.html";
 
-  if (isAuthorEnvironment()) {
-    return authorPath;
-  }
 
   const { langCode, prefix } = getPathDetails();
   const language = langCode || "en";

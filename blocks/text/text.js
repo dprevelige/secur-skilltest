@@ -18,8 +18,8 @@ export default function decorate(block) {
     return /^[0-9a-fA-F]{3}$|^[0-9a-fA-F]{6}$/.test(t) ? `#${t}` : t;
   };
 
-  /* Text color: from config, data-aue-prop, or a[href="#..."] (UE may store color in link field) */
-  let textColorRaw = (config.color ?? block.querySelector('[data-aue-prop="color"]')?.textContent?.trim() ?? '')?.toString?.()?.trim() ?? '';
+  /* Text color: from config or a[href="#..."] */
+  let textColorRaw = (config.color ?? '')?.toString?.()?.trim() ?? '';
   if (!textColorRaw) {
     const hexLink = block.querySelector('a[href^="#"]');
     const href = hexLink?.getAttribute('href')?.trim() || '';

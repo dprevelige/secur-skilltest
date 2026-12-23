@@ -322,9 +322,6 @@
   display: block;
   align-content: center;
 }
-.carousel > ul > li.teaser-overlay .cards-card-body div[data-aue-type="richtext"] {
-  width: 50%;
-}
 .carousel li.teaser-overlay .cards-card-body a {
   color: var(--text-light);
 }

@@ -329,20 +329,6 @@ main .create-account [data-required="true"] > label::after {
   cursor: not-allowed;
 }
 
-.create-account [data-aue-prop="buttoneventtype"],
-.create-account [data-aue-prop="buttonwebhookurl"],
-.create-account [data-aue-prop="buttonformid"],
-.create-account [data-aue-prop="buttondata"] {
-  display: none !important;
-}
-
-.create-account div:has(> [data-aue-prop="buttoneventtype"]),
-.create-account div:has(> [data-aue-prop="buttonwebhookurl"]),
-.create-account div:has(> [data-aue-prop="buttonformid"]),
-.create-account div:has(> [data-aue-prop="buttondata"]) {
-  display: none !important;
-}
-
 @media (width <= 768px) {
   main .create-account {
     padding: 40px 20px;

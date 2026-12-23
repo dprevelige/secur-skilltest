@@ -886,17 +886,7 @@ export default async function decorate(block) {
     if (candidate && !isJsonSource) console.log('[search] ignoring non-JSON config anchor for source:', candidate);
   }
 
-  // Read style from second row and hide first two rows (config rows)
-  try {
-    const styleText = block.querySelector(':scope > div:nth-child(2) > div p')?.textContent?.trim();
-    if (styleText) block.classList.add(styleText);
-    const row1 = block.querySelector(':scope > div:nth-child(1)');
-    const row2 = block.querySelector(':scope > div:nth-child(2)');
-    [row1, row2].forEach((r) => { if (r) r.style.display = 'none'; });
-  } catch (e) {
-    // eslint-disable-next-line no-console
-    console.log('[search] style/hide rows error', e);
-  }
+  [...block.children].forEach((row) => row.remove());
 
   // Variant selection via block classes
   const useIconVariant = block.classList.contains('search-icon');

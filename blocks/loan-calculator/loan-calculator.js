@@ -70,7 +70,7 @@ function normalizeConfig(cfg) {
   const applyNowLinkRaw = cfg['apply-now-link'];
   const applyNowTextRaw = cfg['apply-now-text'];
   const descriptionRaw = cfg.description;
-  const buttonEventTypeRaw = cfg.buttoneventtype;
+  const buttonEventTypeRaw = cfg['event-type'];
   const minPriceValue = parseNumber(minPriceRaw, MIN_PRICE);
   const maxPriceValue = parseNumber(maxPriceRaw, MAX_PRICE);
   const minTermValue = parseNumber(minTermRaw, MIN_TERM);

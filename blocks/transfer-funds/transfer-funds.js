@@ -6,34 +6,20 @@ import { fetchButtonDataSheet } from '../../scripts/form-data-layer.js';
 function applyButtonConfigToSubmitButton(block, config) {
   const submitButton = block.querySelector("form button[type='submit']");
   if (!submitButton) return;
-  const eventType = config.buttoneventtype;
+  const eventType = config['event-type'];
   const normalizedEvent = eventType && String(eventType).trim();
   if (normalizedEvent) submitButton.dataset.buttonEventType = normalizedEvent;
-  const webhookUrl = config.buttonwebhookurl;
+  const webhookUrl = config['webhook-url'];
   if (webhookUrl && String(webhookUrl).trim()) submitButton.dataset.buttonWebhookUrl = String(webhookUrl).trim();
-  const formId = config.buttonformid;
+  const formId = config['form-id'];
   if (formId && String(formId).trim()) submitButton.dataset.buttonFormId = String(formId).trim();
-  const buttonData = config.buttondata;
+  const buttonData = config['data-url'];
   if (buttonData && String(buttonData).trim()) submitButton.dataset.buttonData = String(buttonData).trim();
-}
-
-function getRedirectUrl(block, config) {
-  const fromConfig = (config.redirecturl ?? '').toString().trim();
-  if (fromConfig) return fromConfig;
-  const propEl = block.querySelector('[data-aue-prop="redirectUrl"]');
-  if (propEl) {
-    const a = propEl.querySelector('a[href]');
-    const href = a?.getAttribute('href')?.trim();
-    if (href) return href;
-    const text = (propEl.textContent || propEl.innerText || '').trim();
-    if (text) return text;
-  }
-  return '';
 }
 
 export default async function decorate(block) {
   const config = readBlockConfig(block) || {};
-  const redirectUrl = normalizeAemPath(getRedirectUrl(block, config));
+  const redirectUrl = normalizeAemPath((config.redirect ?? '').toString().trim());
 
   const formDef = {
     id: "transfer-funds",

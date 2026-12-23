@@ -298,20 +298,6 @@ main .name-change-request .submit-wrapper button:active {
   cursor: not-allowed;
 }
 
-.name-change-request [data-aue-prop="buttoneventtype"],
-.name-change-request [data-aue-prop="buttonwebhookurl"],
-.name-change-request [data-aue-prop="buttonformid"],
-.name-change-request [data-aue-prop="buttondata"] {
-  display: none !important;
-}
-
-.name-change-request div:has(> [data-aue-prop="buttoneventtype"]),
-.name-change-request div:has(> [data-aue-prop="buttonwebhookurl"]),
-.name-change-request div:has(> [data-aue-prop="buttonformid"]),
-.name-change-request div:has(> [data-aue-prop="buttondata"]) {
-  display: none !important;
-}
-
 @media (width <= 768px) {
   main .name-change-request {
     padding: 40px 20px;

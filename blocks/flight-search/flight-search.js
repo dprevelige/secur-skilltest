@@ -1,10 +1,8 @@
 // Flight Search Block
 import { readBlockConfig } from '../../scripts/aem.js';
 import { dispatchCustomEvent } from '../../scripts/custom-events.js';
-import { isAuthorEnvironment } from '../../scripts/scripts.js';
 import { getEnvironmentValue, getHostname, getPathDetails } from '../../scripts/utils.js';
 
-const AUTHOR_GRAPHQL_BASE_For_Dropdown = '/graphql/execute.json/wknd-fly/flight-source-dropdown';
 const PUBLISH_GRAPHQL_BASE_For_Dropdown = 'https://275323-918sangriatortoise.adobeioruntime.net/api/v1/web/dx-excshell-1/flight-source-dropdown';
 let flightSearchApiConfigPromise;
 
@@ -69,14 +67,11 @@ function getTodayDate() {
   return formatDate(today);
 }
 
-function normalizeContentFragmentPath(path, isAuthor) {
+function normalizeContentFragmentPath(path) {
   if (!path || typeof path !== 'string') return '';
   let normalizedPath = path.trim();
   if (typeof window !== 'undefined' && window.location?.origin) {
     normalizedPath = normalizedPath.replace(window.location.origin, '');
-  }
-  if (isAuthor) {
-    normalizedPath = normalizedPath.replace(/\.html$/i, '');
   }
   return normalizedPath;
 }
@@ -133,12 +128,9 @@ function extractAirportsFromDropdownPayload(payload) {
 
 async function fetchAirportsFromGraphQL(contentFragmentPath) {
   if (!contentFragmentPath) return [];
-  const isAuthor = isAuthorEnvironment();
   try {
-    const { authorBase, environment } = await getFlightSearchApiConfig();
-    const url = isAuthor
-      ? `${authorBase}${AUTHOR_GRAPHQL_BASE_For_Dropdown};path=${contentFragmentPath};ts=${Date.now()}`
-      : `${PUBLISH_GRAPHQL_BASE_For_Dropdown}?environment=${environment}&endpoint=flight-source-dropdown&path=${contentFragmentPath}&time=${Date.now()}`;
+    const { environment } = await getFlightSearchApiConfig();
+    const url = `${PUBLISH_GRAPHQL_BASE_For_Dropdown}?environment=${environment}&endpoint=flight-source-dropdown&path=${contentFragmentPath}&time=${Date.now()}`;
     const response = await fetch(url, {
       method: 'GET',
       headers: { 'Content-Type': 'application/json' },
@@ -333,71 +325,31 @@ function handleSearch() {
   const date = dateInput?.value || '';
   
   // Build URL with query parameters (from, to, date are optional)
-  const isAuthor = isAuthorEnvironment();
   const { pathname } = window.location;
   let flightsPath;
   
-  if (isAuthor) {
-    // Author environment: /content/wknd-fly/language-masters/en/home.html
-    // Get language code from path details and ensure it's in the URL
-    const pathDetails = getPathDetails();
-    const { langCode } = pathDetails;
-    const pathParts = pathname.split('/');
-    const langMastersIndex = pathParts.indexOf('language-masters');
-    
-    if (langMastersIndex !== -1) {
-      // Check if language code exists after language-masters
-      const expectedLangIndex = langMastersIndex + 1;
-      const hasLanguageCode = pathParts.length > expectedLangIndex 
-        && /^[a-z]{2,3}$/i.test(pathParts[expectedLangIndex]) 
-        && !pathParts[expectedLangIndex].includes('.html');
-      
-      if (hasLanguageCode) {
-        // Path has language: /content/wknd-fly/language-masters/en/home.html
-        // Replace last part (e.g., 'home.html') with 'flights.html'
-        pathParts[pathParts.length - 1] = 'flights.html';
-        flightsPath = pathParts.join('/');
-      } else {
-        // Language code missing, insert it before the page name
-        // /content/wknd-fly/language-masters/home.html -> /content/wknd-fly/language-masters/en/flights.html
-        const languageToUse = langCode || 'en';
-        // Insert language code after language-masters
-        pathParts.splice(langMastersIndex + 1, 0, languageToUse);
-        // Replace last part with flights.html
-        pathParts[pathParts.length - 1] = 'flights.html';
-        flightsPath = pathParts.join('/');
-      }
+  // Live site: /en/flights or /web/wknd-fly/flights
+  // Get path details to extract language and structure
+  const pathDetails = getPathDetails();
+  const { langCode, prefix } = pathDetails;
+  
+  if (langCode) {
+    // Path has language: /en/home -> /en/flights
+    // Or /web/wknd-fly/en/home -> /web/wknd-fly/en/flights
+    if (prefix) {
+      flightsPath = `${prefix}/${langCode}/flights`;
     } else {
-      // No language-masters found, use getPathDetails to construct path
-      // This shouldn't happen in author, but handle it
-      const languageToUse = langCode || 'en';
-      pathParts[pathParts.length - 1] = 'flights.html';
-      flightsPath = pathParts.join('/');
+      flightsPath = `/${langCode}/flights`;
     }
   } else {
-    // Live site: /en/flights or /web/wknd-fly/flights
-    // Get path details to extract language and structure
-    const pathDetails = getPathDetails();
-    const { langCode, prefix } = pathDetails;
-    
-    if (langCode) {
-      // Path has language: /en/home -> /en/flights
-      // Or /web/wknd-fly/en/home -> /web/wknd-fly/en/flights
-      if (prefix) {
-        flightsPath = `${prefix}/${langCode}/flights`;
-      } else {
-        flightsPath = `/${langCode}/flights`;
-      }
+    // No language detected, use current path structure
+    // /web/wknd-fly/home -> /web/wknd-fly/flights
+    const pathParts = pathname.split('/').filter(Boolean);
+    if (pathParts.length > 0) {
+      pathParts[pathParts.length - 1] = 'flights';
+      flightsPath = '/' + pathParts.join('/');
     } else {
-      // No language detected, use current path structure
-      // /web/wknd-fly/home -> /web/wknd-fly/flights
-      const pathParts = pathname.split('/').filter(Boolean);
-      if (pathParts.length > 0) {
-        pathParts[pathParts.length - 1] = 'flights';
-        flightsPath = '/' + pathParts.join('/');
-      } else {
-        flightsPath = '/flights';
-      }
+      flightsPath = '/flights';
     }
   }
   
@@ -472,7 +424,6 @@ function setupClickOutside() {
 // Main decorate function
 export default async function decorate(block) {
   const config = readBlockConfig(block) || {};
-  const isAuthor = isAuthorEnvironment();
   /* Hide button config rows (index >= 7) on published/live */
   [...block.children].forEach((row, index) => {
     if (index >= 7) row.style.display = 'none';
@@ -485,7 +436,7 @@ export default async function decorate(block) {
   let flightDropdownContentFragmentPath = null;
   if(config.flightdropdowncontentfragment || config['flightdropdowncontentfragment']) {
     flightDropdownContentFragmentPath = config.flightdropdowncontentfragment ?? config['flightdropdowncontentfragment'];
-    flightDropdownContentFragmentPath = normalizeContentFragmentPath(flightDropdownContentFragmentPath, isAuthor);
+    flightDropdownContentFragmentPath = normalizeContentFragmentPath(flightDropdownContentFragmentPath);
   }
 
   if (flightDropdownContentFragmentPath) {

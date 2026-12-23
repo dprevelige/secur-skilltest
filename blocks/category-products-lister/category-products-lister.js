@@ -1,13 +1,11 @@
 import { readBlockConfig, createLumaProductImagePicture, fetchPlaceholders } from "../../scripts/aem.js";
-import { isAuthorEnvironment, normalizeAemPath, normalizeCategoryValue } from "../../scripts/scripts.js";
+import { normalizeAemPath, normalizeCategoryValue } from "../../scripts/scripts.js";
 import { dispatchCustomEvent } from "../../scripts/custom-events.js";
 import {
   getEnvironmentValue,
-  getHostname,
 } from '../../scripts/utils.js';
 
 const PUBLISH_GRAPHQL_PROXY_ENDPOINT = "https://275323-918sangriatortoise.adobeioruntime.net/api/v1/web/dx-excshell-1/fetch-product-information";
-const AUTHOR_GRAPHQL_BASE = '/graphql/execute.json/dsn-eds-configuration/';
 const DEFAULT_GRAPHQL_QUERY_NAME = 'productsListByPath';
 
 // Query name comes from the project's placeholders sheet (key: query-name);
@@ -17,17 +15,8 @@ async function getGraphQLQueryName() {
   return placeholders?.productListQueryName?.trim() || DEFAULT_GRAPHQL_QUERY_NAME;
 }
 
-let categoryProductsAuthorBasePromise;
 let categoryProductsPublishEnvironmentPromise;
 
-async function getCategoryProductsAuthorBase() {
-  if (!categoryProductsAuthorBasePromise) {
-    categoryProductsAuthorBasePromise = getHostname()
-      .then((hostname) => (hostname || window.location.origin || "").replace(/\/$/, ""))
-      .catch(() => (window.location.origin || "").replace(/\/$/, ""));
-  }
-  return categoryProductsAuthorBasePromise;
-}
 
 async function getCategoryProductsPublishEnvironment() {
   if (!categoryProductsPublishEnvironmentPromise) {
@@ -42,10 +31,10 @@ function coerceConfigScalar(v) {
   return String(v).trim();
 }
 
-function getDefaultProductDetailPath(isAuthor) {
+function getDefaultProductDetailPath() {
   const currentPath = window.location.pathname;
   const basePath = currentPath.substring(0, currentPath.lastIndexOf("/"));
-  return isAuthor ? `${basePath}/product.html` : `${basePath}/product`;
+  return `${basePath}/product`;
 }
 
 function normalizeRedirectUrl(url) {
@@ -69,13 +58,13 @@ function appendProductId(url, productId) {
   return `${baseUrl}${separator}productId=${encodeURIComponent(productId)}${hash ? `#${hash}` : ""}`;
 }
 
-function buildProductUrl(item, isAuthor, redirectUrl = "") {
+function buildProductUrl(item, redirectUrl = "") {
   const productId = item?.sku || item?.id || "";
   if (!productId) return "#";
-  return appendProductId(redirectUrl || getDefaultProductDetailPath(isAuthor), productId);
+  return appendProductId(redirectUrl || getDefaultProductDetailPath(), productId);
 }
 
-function buildCard(item, isAuthor, redirectUrl = "", enableAddToCart = false, addToCartEventType = '') {
+function buildCard(item, redirectUrl = "", enableAddToCart = false, addToCartEventType = '') {
   const { id, sku, name, damImageURL, image, category = [], price, description = {} } = item || {};
   const imgData = damImageURL || image || {};
   const productId = sku || id || "";
@@ -89,14 +78,13 @@ function buildCard(item, isAuthor, redirectUrl = "", enableAddToCart = false, ad
   if (productId) {
     card.style.cursor = "pointer";
     card.addEventListener("click", () => {
-      window.location.href = buildProductUrl(item, isAuthor, redirectUrl);
+      window.location.href = buildProductUrl(item, redirectUrl);
     });
   }
 
   let picture = null;
   if (imgData && (imgData._dynamicUrl || imgData._publishUrl || imgData._authorUrl)) {
     picture = createLumaProductImagePicture(imgData, name || "Product image", {
-      isAuthor,
       eager: false,
     });
   }
@@ -125,7 +113,7 @@ function buildCard(item, isAuthor, redirectUrl = "", enableAddToCart = false, ad
     const formattedCategory = category
       .map((catValue) => normalizeCategoryValue(catValue).replace(/\//g, " / "))
       .join(", ");
-    const cartImageUrl = isAuthor ? imgData?._authorUrl : imgData?._publishUrl;
+    const cartImageUrl = imgData?._publishUrl;
 
     const addToCartBtn = document.createElement("button");
     addToCartBtn.className = "cpl-card-add-to-cart";
@@ -160,15 +148,11 @@ async function fetchProducts(path) {
   try {
     if (!path) return [];
 
-    const isAuthor = isAuthorEnvironment();
-    const [authorBase, environment, queryName] = await Promise.all([
-      getCategoryProductsAuthorBase(),
+    const [environment, queryName] = await Promise.all([
       getCategoryProductsPublishEnvironment(),
       getGraphQLQueryName(),
     ]);
-    const url = isAuthor
-      ? `${authorBase}${AUTHOR_GRAPHQL_BASE}${queryName};_path=${path}`
-      : `${PUBLISH_GRAPHQL_PROXY_ENDPOINT}?endpoint=${queryName}${environment ? `&environment=${environment}` : ''}&_path=${path}`;
+    const url = `${PUBLISH_GRAPHQL_PROXY_ENDPOINT}?endpoint=${queryName}${environment ? `&environment=${environment}` : ''}&_path=${path}`;
 
     const resp = await fetch(url, {
       method: 'GET',
@@ -236,7 +220,7 @@ function renderHeader(container, selectedTags) {
   container.append(wrap);
 }
 
-function renderCarousel(block, items, cfg, isAuthor, redirectUrl = "") {
+function renderCarousel(block, items, cfg, redirectUrl = "") {
   const heading = coerceConfigScalar(cfg?.["heading"] || cfg?.["block-title"]);
   const learnMoreLabel = coerceConfigScalar(cfg?.["learn-more-label"]) || "Learn more";
 
@@ -276,7 +260,6 @@ function renderCarousel(block, items, cfg, isAuthor, redirectUrl = "") {
 
     if (imgData && (imgData._publishUrl || imgData._authorUrl || imgData._dynamicUrl)) {
       const picture = createLumaProductImagePicture(imgData, item.name || "Product image", {
-        isAuthor,
         eager: i === 0,
       });
       slide.append(picture);
@@ -298,7 +281,7 @@ function renderCarousel(block, items, cfg, isAuthor, redirectUrl = "") {
   learnMoreBtn.className = "cpl-carousel-learn-more button";
   learnMoreBtn.textContent = learnMoreLabel;
 
-  learnMoreBtn.href = buildProductUrl(items[0], isAuthor, redirectUrl);
+  learnMoreBtn.href = buildProductUrl(items[0], redirectUrl);
 
   meta.append(nameEl, learnMoreBtn);
   carousel.append(meta);
@@ -313,7 +296,7 @@ function renderCarousel(block, items, cfg, isAuthor, redirectUrl = "") {
     current = (index + items.length) % items.length;
     slides[current].classList.add("active");
     nameEl.textContent = items[current]?.name || "";
-    learnMoreBtn.href = buildProductUrl(items[current], isAuthor, redirectUrl);
+    learnMoreBtn.href = buildProductUrl(items[current], redirectUrl);
   }
 
   prevBtn.addEventListener("click", () => goTo(current - 1));
@@ -322,7 +305,6 @@ function renderCarousel(block, items, cfg, isAuthor, redirectUrl = "") {
 
 export default async function decorate(block) {
   // Check if we're in author environment
-  const isAuthor = isAuthorEnvironment();
   const cfg = readBlockConfig(block) || {};
 
   const rawRedirectUrl = cfg?.["redirect-url"] || cfg?.redirecturl || cfg?.redirectUrl;
@@ -394,7 +376,7 @@ export default async function decorate(block) {
       block.append(empty);
       return;
     }
-    renderCarousel(block, items, cfg, isAuthor, redirectUrl);
+    renderCarousel(block, items, cfg, redirectUrl);
     return;
   }
 
@@ -414,7 +396,7 @@ export default async function decorate(block) {
   }
 
   const cards = items.map((item) => (
-    buildCard(item, isAuthor, redirectUrl, enableAddToCart, addToCartEventType)
+    buildCard(item, redirectUrl, enableAddToCart, addToCartEventType)
   ));
   grid.append(...cards);
 }

@@ -1,10 +1,9 @@
 import { createLumaProductImagePicture, readBlockConfig, fetchPlaceholders } from "../../scripts/aem.js";
-import { isAuthorEnvironment, normalizeCategoryValue } from "../../scripts/scripts.js";
+import { normalizeCategoryValue } from "../../scripts/scripts.js";
 import { dispatchCustomEvent } from "../../scripts/custom-events.js";
 import { getEnvironmentValue, getHostname } from "../../scripts/utils.js";
 import { label } from "../../scripts/dom-helpers.js";
 
-const AUTHOR_GRAPHQL_ENDPOINT = "/graphql/execute.json/dsn-eds-configuration/";
 const PUBLISH_GRAPHQL_PROXY_ENDPOINT = "https://275323-918sangriatortoise.adobeioruntime.net/api/v1/web/dx-excshell-1/fetch-product-information";
 
 // Strict fallback defaults (Original Non-Binji queries)
@@ -66,20 +65,16 @@ function toHyphenId(text) {
 /**
  * Fetch product details dynamically from GraphQL
  */
-async function fetchProductDetail(path, sku, isAuthor, endpointKey) {
+async function fetchProductDetail(path, sku, endpointKey) {
   try {
     if (!path || !sku) {
       console.error("Product Detail: Missing path or SKU");
       return null;
     }
-    
-    const authorBase = await getProductDetailAuthorBase();
     const environment = await getProductDetailPublishEnvironment();
     
     // Always use sku= in the request URL
-    const url = isAuthor
-      ? `${authorBase}${AUTHOR_GRAPHQL_ENDPOINT}${endpointKey};_path=${path};sku=${sku}`
-      : `${PUBLISH_GRAPHQL_PROXY_ENDPOINT}?endpoint=${endpointKey}${environment ? `&environment=${environment}` : ''}&_path=${path};sku=${sku}`;
+    const url = `${PUBLISH_GRAPHQL_PROXY_ENDPOINT}?endpoint=${endpointKey}${environment ? `&environment=${environment}` : ''}&_path=${path};sku=${sku}`;
 
     const resp = await fetch(url, {
       method: "GET",
@@ -103,17 +98,14 @@ async function fetchProductDetail(path, sku, isAuthor, endpointKey) {
 /**
  * Fetch all products dynamically from a folder
  */
-async function fetchAllProducts(path, isAuthor, endpointKey) {
+async function fetchAllProducts(path, endpointKey) {
   try {
     if (!path) {
       return [];
     }
-    const authorBase = await getProductDetailAuthorBase();
     const environment = await getProductDetailPublishEnvironment();
 
-    const url = isAuthor
-      ? `${authorBase}${AUTHOR_GRAPHQL_ENDPOINT}${endpointKey};_path=${path}`
-      : `${PUBLISH_GRAPHQL_PROXY_ENDPOINT}?endpoint=${endpointKey}${environment ? `&environment=${environment}` : ''}&_path=${path}`;
+    const url = `${PUBLISH_GRAPHQL_PROXY_ENDPOINT}?endpoint=${endpointKey}${environment ? `&environment=${environment}` : ''}&_path=${path}`;
 
     const resp = await fetch(url, {
       method: "GET",
@@ -152,7 +144,7 @@ function getLanguageBasePath() {
 /**
  * Build a recommendation card
  */
-function buildRecommendationCard(item, isAuthor, recommendedPath) {
+function buildRecommendationCard(item, recommendedPath) {
   const { id, sku, name, damImageURL = {}, category = [] } = item || {};
   const productId = sku || id || "";
 
@@ -177,7 +169,6 @@ function buildRecommendationCard(item, isAuthor, recommendedPath) {
       const basePath = getLanguageBasePath();
       const includesBase = target === basePath || target.startsWith(`${basePath}/`);
       let productPath = includesBase ? target : `${basePath}/${target.replace(/^\//, "")}`;
-      if (isAuthor) productPath = `${productPath}.html`;
 
       window.location.href = `${productPath}?productId=${encodeURIComponent(
         productId
@@ -188,7 +179,6 @@ function buildRecommendationCard(item, isAuthor, recommendedPath) {
   let picture = null;
   if (damImageURL && (damImageURL._dynamicUrl || damImageURL._publishUrl || damImageURL._authorUrl)) {
     picture = createLumaProductImagePicture(damImageURL, name || "Product image", {
-      isAuthor,
       eager: false,
     });
   }
@@ -301,7 +291,7 @@ function buildQuantity(eventConfig) {
 /**
  * Helper: Build Action Buttons
  */
-function buildActions(product, isAuthor, eventConfig) {
+function buildActions(product, eventConfig) {
   const actionsEl = document.createElement("div");
   actionsEl.className = "pd-actions";
 
@@ -313,7 +303,7 @@ function buildActions(product, isAuthor, eventConfig) {
     addToCartBtn.textContent = "Add to Cart";
     addToCartBtn.setAttribute("aria-label", `Add ${name} to cart`);
     addToCartBtn.addEventListener("click", () => {
-      const cartImageUrl = isAuthor ? damImageURL?._authorUrl : damImageURL?._publishUrl;
+      const cartImageUrl = damImageURL?._publishUrl;
       const formattedCategory =
         category.length > 0
           ? category
@@ -377,10 +367,9 @@ function buildActions(product, isAuthor, eventConfig) {
 /**
  * Build product detail view
  * @param {Object} product - Product data
- * @param {boolean} isAuthor - Is author environment
  * @returns {HTMLElement} - Product detail container
  */
-function buildProductDetail(product, isAuthor, eventConfig = {}) {
+function buildProductDetail(product, eventConfig = {}) {
   const {
     name,
     price,
@@ -397,7 +386,7 @@ function buildProductDetail(product, isAuthor, eventConfig = {}) {
   } = product;
   
   const isVideoLayout = !!video; // Intelligently trigger video layout
-  const imageUrl = isAuthor ? damImageURL?._authorUrl : damImageURL?._publishUrl;
+  const imageUrl = damImageURL?._publishUrl;
 
   const productData = {
     id: id || sku || "",
@@ -435,7 +424,6 @@ function buildProductDetail(product, isAuthor, eventConfig = {}) {
       const pictureWrapper = document.createElement("div");
       pictureWrapper.className = "pd-video-image-wrapper";
       const picture = createLumaProductImagePicture(image, name || "Product image", {
-        isAuthor,
         eager: true,
       });
       if (picture) pictureWrapper.appendChild(picture);
@@ -446,7 +434,7 @@ function buildProductDetail(product, isAuthor, eventConfig = {}) {
     videoEl.controls = true;
     videoEl.className = "pd-video-player";
     
-    const posterUrl = isAuthor ? poster?._authorUrl : poster?._publishUrl;
+    const posterUrl = poster?._publishUrl;
     if (posterUrl) videoEl.poster = posterUrl;
     
     const source = document.createElement("source");
@@ -458,7 +446,6 @@ function buildProductDetail(product, isAuthor, eventConfig = {}) {
 
   } else if (damImageURL && (damImageURL._dynamicUrl || damImageURL._publishUrl || damImageURL._authorUrl)) {
     const picture = createLumaProductImagePicture(damImageURL, name || "Product image", {
-      isAuthor,
       eager: true,
     });
     if (picture) imageSection.appendChild(picture);
@@ -520,7 +507,7 @@ function buildProductDetail(product, isAuthor, eventConfig = {}) {
     // Build actionable elements
     const extrasEl = buildExtras(eventConfig);
     const qtyEl = buildQuantity(eventConfig);
-    const actionsEl = buildActions(product, isAuthor, eventConfig);
+    const actionsEl = buildActions(product, eventConfig);
 
     // Conditionally Split Layout if actionable items exist
     const hasSidebar = extrasEl || qtyEl || actionsEl.children.length > 0;
@@ -599,7 +586,7 @@ function buildProductDetail(product, isAuthor, eventConfig = {}) {
     const qtyEl = buildQuantity(eventConfig);
     if (qtyEl) contentSection.appendChild(qtyEl);
 
-    const actionsEl = buildActions(product, isAuthor, eventConfig);
+    const actionsEl = buildActions(product, eventConfig);
     if (actionsEl.children.length > 0) contentSection.appendChild(actionsEl);
   }
 
@@ -610,7 +597,7 @@ function buildProductDetail(product, isAuthor, eventConfig = {}) {
 /**
  * Build "You May Also Like" recommendations section
  */
-function buildRecommendations(currentProduct, allProducts, isAuthor, recommendedPath, relatedProductsTitle) {
+function buildRecommendations(currentProduct, allProducts, recommendedPath, relatedProductsTitle) {
   const { sku, id, category: currentCategories = [] } = currentProduct;
   const currentProductId = sku || id;
 
@@ -642,7 +629,7 @@ function buildRecommendations(currentProduct, allProducts, isAuthor, recommended
   grid.className = "pd-rec-grid";
 
   recommendations.forEach((product) => {
-    const card = buildRecommendationCard(product, isAuthor, recommendedPath);
+    const card = buildRecommendationCard(product, recommendedPath);
     grid.append(card);
   });
 
@@ -654,7 +641,7 @@ function buildRecommendations(currentProduct, allProducts, isAuthor, recommended
 /**
  * Build the Recipe Detail Layout (Split Hero + 70/30 Sidebar) using BEM
  */
-function buildRecipeDetail(product, allProducts, isAuthor, eventConfig = {}, recommendedPath, relatedProductsTitle) {
+function buildRecipeDetail(product, allProducts, eventConfig = {}, recommendedPath, relatedProductsTitle) {
   const {
     name,
     description = {},
@@ -663,7 +650,7 @@ function buildRecipeDetail(product, allProducts, isAuthor, eventConfig = {}, rec
     authorRole = "Chef de Partie" // Fallback/Mockup data
   } = product;
 
-  const imageUrl = isAuthor ? damImageURL?._authorUrl : damImageURL?._publishUrl;
+  const imageUrl = damImageURL?._publishUrl;
 
   const wrapper = document.createElement("div");
   wrapper.className = "recipe-detail";
@@ -702,7 +689,7 @@ function buildRecipeDetail(product, allProducts, isAuthor, eventConfig = {}, rec
   const qtyEl = buildQuantity(eventConfig);
   if (qtyEl) mainSection.appendChild(qtyEl);
 
-  const actionsEl = buildActions(product, isAuthor, eventConfig);
+  const actionsEl = buildActions(product, eventConfig);
   if (actionsEl.children.length > 0) mainSection.appendChild(actionsEl);
 
   // Right Column (30%)
@@ -725,7 +712,7 @@ function buildRecipeDetail(product, allProducts, isAuthor, eventConfig = {}, rec
 
   // Inject Standard Recommendations directly into the right sidebar container
   if (eventConfig.showYouMayAlsoLikeSection) {
-    const recs = buildRecommendations(product, allProducts, isAuthor, recommendedPath, relatedProductsTitle);
+    const recs = buildRecommendations(product, allProducts, recommendedPath, relatedProductsTitle);
     if (recs) {
       sidebarSection.appendChild(recs);
     }
@@ -743,7 +730,6 @@ function buildRecipeDetail(product, allProducts, isAuthor, eventConfig = {}, rec
  */
 export default async function decorate(block) {
   const isTruthy = (value) => value === true || String(value || '').trim().toLowerCase() === 'true';
-  const isAuthor = isAuthorEnvironment();
 
   const config = readBlockConfig(block);
   const eventConfig = {
@@ -818,9 +804,9 @@ export default async function decorate(block) {
 
   // Fetch product and recommendations using the plain endpoint keys
   const [product, allProducts] = await Promise.all([
-    fetchProductDetail(folderHref, sku, isAuthor, detailEndpointKey),
+    fetchProductDetail(folderHref, sku, detailEndpointKey),
     eventConfig.showYouMayAlsoLikeSection
-      ? fetchAllProducts(folderHref, isAuthor, listEndpointKey)
+      ? fetchAllProducts(folderHref, listEndpointKey)
       : Promise.resolve([]),
   ]);
 
@@ -840,14 +826,14 @@ export default async function decorate(block) {
   const relatedProductsTitle = config['relatedproductstitle'] || 'YOU MAY ALSO LIKE';
 
   if (config['alt-variation'] && isTruthy(config['alt-variation'])) {
-    const recipeDetail = buildRecipeDetail(product, allProducts, isAuthor, eventConfig, recommendedPath, relatedProductsTitle);
+    const recipeDetail = buildRecipeDetail(product, allProducts, eventConfig, recommendedPath, relatedProductsTitle);
     block.appendChild(recipeDetail);
   } else {
-    const productDetail = buildProductDetail(product, isAuthor, eventConfig);
+    const productDetail = buildProductDetail(product, eventConfig);
     block.appendChild(productDetail);
     
     if (eventConfig.showYouMayAlsoLikeSection) {
-      const recommendations = buildRecommendations(product, allProducts, isAuthor, recommendedPath, relatedProductsTitle);
+      const recommendations = buildRecommendations(product, allProducts, recommendedPath, relatedProductsTitle);
       if (recommendations) {
         block.appendChild(recommendations);
       }

@@ -12,17 +12,12 @@
   pointer-events: none;
 }
 
-/* Config (UE fields) in single hidden container so UE shows one component, not three */
+/* Settings */
 .loan-calculator-config {
   display: none !important;
 }
 
-/* UE-replaced content: flat divs with data-aue-prop; hide so only calculator shows */
-.loan-calculator-block .loan-calculator-config-row {
-  display: none !important;
-}
-
-/* Hide any direct config divs (UE flat structure) so only .loan-calculator-root is visible */
+/* Show only the calculator */
 .loan-calculator-block > div:not(.loan-calculator-root) {
   display: none !important;
 }

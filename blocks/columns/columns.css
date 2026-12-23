@@ -42,40 +42,6 @@
   width: 100%;
 }
 
-/* Hide alignment config field - multiple selectors to ensure it's hidden */
-.columns > div > div[data-aue-prop="itemAlignment"],
-.columns-row > div[data-aue-prop="itemAlignment"],
-.columns-row > div > div[data-aue-prop="itemAlignment"],
-div[data-aue-prop="itemAlignment"] {
-  display: none !important;
-  visibility: hidden !important;
-  height: 0 !important;
-  overflow: hidden !important;
-  margin: 0 !important;
-  padding: 0 !important;
-}
-
-/* Hide column widths config field */
-.columns [data-aue-prop="columnWidths"],
-.columns > div > div[data-aue-prop="columnWidths"],
-div[data-aue-prop="columnWidths"] {
-  display: none !important;
-  visibility: hidden !important;
-  height: 0 !important;
-  overflow: hidden !important;
-  margin: 0 !important;
-  padding: 0 !important;
-}
-
-/* Also hide p tags inside alignment div */
-div[data-aue-prop="itemAlignment"] p {
-  display: none !important;
-  visibility: hidden !important;
-  height: 0 !important;
-  margin: 0 !important;
-  padding: 0 !important;
-}
-
 /* Column item alignment styles */
 .columns-item-vertical {
   display: flex;

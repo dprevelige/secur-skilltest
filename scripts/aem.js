@@ -208,8 +208,6 @@ function init() {
   setup();
   sampleRUM.collectBaseURL = window.origin;
   sampleRUM();
-  setupSectionItemWidthsUE();
-  setupBlockCustomClassUE();
 }
 
 /**
@@ -368,10 +366,10 @@ function getMetadata(name, doc = document) {
  * @returns {string|null}
  * @see https://experienceleague.adobe.com/en/docs/experience-manager-learn/getting-started-with-aem-headless/how-to/images
  */
-function resolveAemDynamicImageHref(damImageURL, isAuthor = false) {
-  const { _dynamicUrl, _publishUrl, _authorUrl } = damImageURL || {};
+function resolveAemDynamicImageHref(damImageURL) {
+  const { _dynamicUrl, _publishUrl } = damImageURL || {};
   if (!_dynamicUrl) return null;
-  const originRef = isAuthor ? _authorUrl : (_publishUrl);
+  const originRef = _publishUrl;
   try {
     if (_dynamicUrl.startsWith('http://') || _dynamicUrl.startsWith('https://')) {
       return _dynamicUrl;
@@ -402,10 +400,9 @@ function createResponsiveAemDamPicture(
   eager = false,
   widths = [320, 640],
   sizes = '200px',
-  fetchpriority = null,
-  isAuthor = false
+  fetchpriority = null
 ) {
-  const baseHref = resolveAemDynamicImageHref(damImageURL, isAuthor);
+  const baseHref = resolveAemDynamicImageHref(damImageURL);
   if (!baseHref) return null;
 
   const sorted = [...widths].sort((a, b) => b - a);
@@ -448,10 +445,10 @@ function createResponsiveAemDamPicture(
  * Luma product listing vs PDP image: prefers AEM web-optimized `_dynamicUrl` when GraphQL returns it.
  * @param {{ _dynamicUrl?: string, _publishUrl?: string, _authorUrl?: string }} damImageURL
  * @param {string} alt
- * @param {{ isAuthor?: boolean, eager?: boolean }} options eager=true uses larger renditions (PDP hero)
+ * @param {{ eager?: boolean }} options eager=true uses larger renditions (PDP hero)
  * @returns {HTMLPictureElement|null}
  */
-function createLumaProductImagePicture(damImageURL, alt = '', { isAuthor = false, eager = false } = {}) {
+function createLumaProductImagePicture(damImageURL, alt = '', { eager = false } = {}) {
   if (damImageURL?._dynamicUrl && (damImageURL._publishUrl || damImageURL._authorUrl)) {
     const listingWidths = [240, 480];
     const detailWidths = [480, 960, 1200];
@@ -459,14 +456,14 @@ function createLumaProductImagePicture(damImageURL, alt = '', { isAuthor = false
     const detailSizes = '(max-width: 900px) 100vw, min(640px, 55vw)';
     const widths = eager ? detailWidths : listingWidths;
     const sizes = eager ? detailSizes : listingSizes;
-    const pic = createResponsiveAemDamPicture(damImageURL, alt, eager, widths, sizes, null, isAuthor);
+    const pic = createResponsiveAemDamPicture(damImageURL, alt, eager, widths, sizes, null);
     if (pic) return pic;
   }
 
-  const imgUrl = isAuthor ? damImageURL?._authorUrl : damImageURL?._publishUrl;
+  const imgUrl = damImageURL?._publishUrl;
   if (!imgUrl) return null;
 
-  if (!isAuthor && imgUrl.startsWith('http')) {
+  if (imgUrl.startsWith('http')) {
     const picture = document.createElement('picture');
     const img = document.createElement('img');
     img.src = imgUrl;
@@ -581,11 +578,9 @@ function wrapTextNodes(block) {
     const wrapper = document.createElement('p');
     wrapper.append(...el.childNodes);
     [...el.attributes]
-      // move the instrumentation from the cell to the new paragraph, also keep the class
+      // move the class from the cell to the new paragraph
       // in case the content is a buttton and the cell the button-container
-      .filter(({ nodeName }) => nodeName === 'class'
-        || nodeName.startsWith('data-aue')
-        || nodeName.startsWith('data-richtext'))
+      .filter(({ nodeName }) => nodeName === 'class')
       .forEach(({ nodeName, nodeValue }) => {
         wrapper.setAttribute(nodeName, nodeValue);
         el.removeAttribute(nodeName);
@@ -614,29 +609,8 @@ function wrapTextNodes(block) {
  * @param {Element} element container element
  */
 function decorateButtons(element) {
-  const isAuthor = window?.location?.origin?.includes('author');
   element.querySelectorAll('a').forEach((a) => {
     a.title = a.title || a.textContent;
-    if (isAuthor) {
-      const href = a.getAttribute('href') || '';
-      let skip = false;
-      if (/^https?:\/\//i.test(href)) {
-        try {
-          const parsedHref = new URL(href);
-          // external/absolute URL (different origin or not a /content/ path) — leave untouched
-          skip = parsedHref.origin !== window.location.origin || !parsedHref.pathname.startsWith('/content/');
-        } catch {
-          skip = true;
-        }
-      }
-      // author-mode requires .html, but the server can't resolve .html appended after a query string
-      if (!skip) {
-        const [pathname, suffix = ''] = href.match(/^([^?#]*)([?#].*)?$/).slice(1);
-        if (pathname && !pathname.toLowerCase().endsWith('.html')) {
-          a.setAttribute('href', `${pathname}.html${suffix}`);
-        }
-      }
-    }
     if (a.href !== a.textContent) {
       const up = a.parentElement;
       const twoup = a.parentElement.parentElement;
@@ -738,109 +712,33 @@ function decorateSections(main) {
         }
       });
       sectionMeta.parentNode.remove();
-
-      // Section text color from UE field (same pattern as hero; key may be sec-color or section-text-color from label)
-      applySectionBackgroundImage(section, meta['sec-bg-image'] ?? meta.image);
-      applySectionTextColor(section, meta['sec-color'] ?? meta['section-text-color']);
-      applySectionCustomClass(section, meta['sec-custom-styles'] ?? meta['custom-class']);
-      applySectionTextAlignment(section, meta['sec-alignment'] ?? meta['text-alignment']);
-    } else {
-      // Apply custom class for sections with data-sec-custom-styles set directly (no section-metadata block)
-      applySectionCustomClass(section, section.dataset.secCustomStyles);
     }
+    applySectionStyles(section);
     applySectionItemWidths(section);
   });
 }
 
 /**
- * Applies section text color from UE field (hex). Sets --section-text-color and class section--custom-text-color.
- * @param {Element} section The section element
- * @param {string} colorValue Hex color (e.g. #fff or fff)
- */
-/**
- * Applies custom class(es) to section from UE field (same as hero Custom Styles). Space-separated for multiple.
- * @param {Element} section The section element
- * @param {string} value Class name(s), space-separated
- */
-function applySectionCustomClass(section, value) {
-  const prev = (section.dataset.secCustomStyles ?? '').trim();
-  if (prev) {
-    prev.split(/[\s,]+/).filter(Boolean).forEach((c) => section.classList.remove(c));
-  }
-  delete section.dataset.secCustomStyles;
-  const next = (value ?? '').toString().trim();
-  if (next) {
-    section.dataset.secCustomStyles = next;
-    next.split(/[\s,]+/).filter(Boolean).forEach((c) => section.classList.add(c));
-  }
-}
-
-/**
- * Applies custom class(es) to a block from UE/config. Space-separated for multiple.
- * @param {Element} block The block element
- * @param {string} value Class name(s), space-separated
- */
-function applyBlockCustomClass(block, value) {
-  const prev = (block.dataset.blockCustomClass ?? '').trim();
-  if (prev) {
-    prev.split(/\s+/).filter(Boolean).forEach((c) => block.classList.remove(c));
-  }
-  delete block.dataset.blockCustomClass;
-  const next = (value ?? '').toString().trim();
-  if (next) {
-    block.dataset.blockCustomClass = next;
-    next.split(/\s+/).filter(Boolean).forEach((c) => block.classList.add(c));
-  }
-}
-
-function applySectionTextColor(section, colorValue) {
-  const normalizeColor = (s) => {
-    const t = String(s ?? '').trim();
-    if (!t) return '';
-    const hashMatch = t.match(/#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/);
-    if (hashMatch) return `#${hashMatch[1]}`;
-    return t;
-  };
-  const isHexColor = (s) => {
-    const t = normalizeColor(s);
-    if (!t) return false;
-    if (t.startsWith('#')) return /^#[0-9a-fA-F]{3}$|^#[0-9a-fA-F]{6}$/.test(t);
-    return /^[0-9a-fA-F]{3}$|^[0-9a-fA-F]{6}$/.test(t);
-  };
-  const toHex = (s) => {
-    const t = normalizeColor(s);
-    if (t.startsWith('#')) return t;
-    return /^[0-9a-fA-F]{3}$|^[0-9a-fA-F]{6}$/.test(t) ? `#${t}` : t;
-  };
-  const raw = normalizeColor(colorValue ?? section.dataset.secColor ?? section.dataset.sectionTextColor ?? '');
-  section.classList.remove('section--custom-text-color');
-  section.style.removeProperty('--section-text-color');
-  if (raw && isHexColor(raw)) {
-    section.style.setProperty('--section-text-color', toHex(raw));
-    section.classList.add('section--custom-text-color');
-    section.dataset.secColor = raw;
-  } else {
-    delete section.dataset.secColor;
-  }
-}
-
-function applySectionTextAlignment(section, alignmentValue) {
-  const value = (alignmentValue ?? section.dataset.secAlignment ?? '').toString().trim().toLowerCase();
-  if (['left', 'center', 'right'].includes(value)) {
-    section.dataset.secAlignment = value;
-  } else {
-    delete section.dataset.secAlignment;
-    section.removeAttribute('data-sec-alignment');
-  }
-}
-
-/**
- * Applies horizontal layout and percentage widths to section items when sec-item-widths is set.
- * When section has multiple direct children (e.g. default-content-wrapper + sign-in-wrapper),
- * applies flex to the section and widths to those children so image and block sit side by side (e.g. 40,60).
- * Otherwise applies to immediate children of .default-content-wrapper.
+ * Translates readable section styles into the attributes that the section CSS uses:
+ * full-width, spacing-huge, spacing-bottom-small, columns-40-60, align-center, top-ribbon.
+ * A "background" row holds the background picture.
  * @param {Element} section The section element
  */
+function applySectionStyles(section) {
+  const { dataset, classList } = section;
+  [...classList].forEach((name) => {
+    const [, bottom, size] = name.match(/^spacing-(bottom-)?([a-z]+)$/) || [];
+    const [, widths] = name.match(/^columns-(\d+(?:-\d+)+)$/) || [];
+    const [, alignment] = name.match(/^align-(left|center|right)$/) || [];
+    if (size) dataset[bottom ? 'secSpacingBottom' : 'secSpacing'] = `section-${size}`;
+    if (widths) dataset.secItemWidths = widths.replaceAll('-', ',');
+    if (alignment) dataset.secAlignment = alignment;
+  });
+  if (classList.contains('full-width')) dataset.secFullWidth = 'true';
+  if (classList.contains('top-ribbon')) classList.add('TopRibbon');
+  if (dataset.background) dataset.image = dataset.background;
+}
+
 function applySectionItemWidths(section) {
   const raw = (section.dataset?.secItemWidths
     || section.getAttribute('data-sec-item-widths')
@@ -944,92 +842,6 @@ function applySectionItemWidths(section) {
       }
     });
   }
-}
-
-function applySectionBackgroundImage(section, bgImagePath) {
-  const existing = section.querySelector('picture.section-bg');
-  if (existing) existing.remove();
-  section.classList.remove('section-has-bg');
-  const path = (bgImagePath ?? section.dataset.secBgImage ?? '').toString().trim();
-  if (path) {
-    section.dataset.secBgImage = path;
-    const picture = createOptimizedPicture(path, '', false, [{ width: '2000' }]);
-    picture.classList.add('section-bg');
-    const img = picture.querySelector('img');
-    if (img) img.classList.add('sec-img');
-    section.classList.add('section-has-bg');
-    section.prepend(picture);
-  } else {
-    delete section.dataset.secBgImage;
-  }
-}
-
-function setupSectionItemWidthsUE() {
-  const handler = (event) => {
-    const resource = event.detail?.request?.target?.resource;
-    const section = document.querySelector(`.section[data-aue-resource="${resource}"]`);
-    if (!section) return;
-    if (event.type === 'aue:content-details') {
-      const content = event.detail?.content || {};
-      const val = content['sec-item-widths'] ?? content.secItemWidths ?? '';
-      if (val !== '') {
-        section.dataset.secItemWidths = String(val);
-        applySectionItemWidths(section);
-      }
-      const bgVal = content['sec-bg-image'] ?? content.secBgImage ?? content.image ?? '';
-      applySectionBackgroundImage(section, bgVal);
-      const colorVal = content['sec-color'] ?? content.secColor ?? content['section-text-color'] ?? content.sectionTextColor ?? '';
-      applySectionTextColor(section, colorVal);
-      const customClassVal = content['sec-custom-styles'] ?? content.secCustomStyles ?? content['custom-class'] ?? content.customClass ?? '';
-      applySectionCustomClass(section, customClassVal);
-      const alignmentVal = content['sec-alignment'] ?? content.secAlignment ?? content['text-alignment'] ?? content.textAlignment ?? '';
-      applySectionTextAlignment(section, alignmentVal);
-    }
-    if (event.type === 'aue:content-patch') {
-      const patch = event.detail?.patch;
-      if (patch?.name === 'sec-item-widths') {
-        section.dataset.secItemWidths = String(patch.value || '');
-        applySectionItemWidths(section);
-      }
-      if (patch?.name === 'sec-bg-image' || patch?.name === 'image') {
-        applySectionBackgroundImage(section, patch.value ?? '');
-      }
-      if (patch?.name === 'sec-color' || patch?.name === 'section-text-color') {
-        applySectionTextColor(section, patch.value ?? '');
-      }
-      if (patch?.name === 'sec-custom-styles') {
-        applySectionCustomClass(section, patch.value ?? '');
-      }
-      if (patch?.name === 'sec-alignment') {
-        applySectionTextAlignment(section, patch.value ?? '');
-      }
-    }
-  };
-  document.body.addEventListener('aue:content-details', handler);
-  document.body.addEventListener('aue:content-patch', handler);
-}
-
-function setupBlockCustomClassUE() {
-  const handler = (event) => {
-    const resource = event.detail?.request?.target?.resource;
-    const block = resource
-      ? document.querySelector(`.block[data-aue-resource="${resource}"]`)
-      : null;
-    if (!block) return;
-    if (event.type === 'aue:content-details') {
-      const content = event.detail?.content || {};
-      const customClassVal = content['custom-class'] ?? content.customClass ?? '';
-      applyBlockCustomClass(block, customClassVal);
-    }
-    if (event.type === 'aue:content-patch') {
-      const patch = event.detail?.patch;
-      if (patch?.name === 'custom-class' || patch?.name === 'customClass') {
-        applyBlockCustomClass(block, patch.value ?? '');
-      }
-    }
-  };
-  document.body.addEventListener('aue:content-details', handler);
-  document.body.addEventListener('aue:content-patch', handler);
 }
 
 /**
@@ -1179,12 +991,9 @@ async function loadBlock(block) {
 function decorateBlock(block) {
   const shortBlockName = block.classList[0];
   if (shortBlockName && !block.dataset.blockStatus) {
-    const config = readBlockConfig(block) || {};
-    const customClassVal = config['custom-class'] ?? config.customClass ?? '';
     block.classList.add('block');
     block.dataset.blockName = shortBlockName;
     block.dataset.blockStatus = 'initialized';
-    applyBlockCustomClass(block, customClassVal);
     wrapTextNodes(block);
     const blockWrapper = block.parentElement;
     blockWrapper.classList.add(`${shortBlockName}-wrapper`);
@@ -1265,7 +1074,7 @@ export function decorateDefaultBlock(main) {
  * @param {Element} main The container element
  */
 function decorateBlocks(main) {
-  /* Section-level blocks and blocks inside columns (so action-button etc. load and style in columns).
+  /* Section-level blocks and blocks inside columns (so they load and style in columns).
    * Use both .columns > div > div > div (before columns block is decorated) and .columns-row > div > div
    * (after columns adds .columns-row) so column blocks are found regardless of load order. */
   main.querySelectorAll('div.section > div > div, .columns > div > div > div, .columns-row > div > div').forEach(decorateBlock);

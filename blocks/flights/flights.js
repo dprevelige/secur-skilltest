@@ -1,16 +1,13 @@
 // Flights Block - Displays flight search results (GraphQL CF + fallback to sample data)
-import { isAuthorEnvironment, normalizeAemPath } from '../../scripts/scripts.js';
+import { normalizeAemPath } from '../../scripts/scripts.js';
 import { readBlockConfig } from '../../scripts/aem.js';
 import { dispatchCustomEvent } from '../../scripts/custom-events.js';
 import { getEnvironmentValue, getHostname } from '../../scripts/utils.js';
 
-const AUTHOR_GRAPHQL_BASE_For_Search = '/graphql/execute.json/wknd-fly/flight-details-list-with-path';
 const PUBLISH_GRAPHQL_BASE_For_Search = 'https://275323-918sangriatortoise.adobeioruntime.net/api/v1/web/dx-excshell-1/flight-details-list';
 
-const AUTHOR_GRAPHQL_BASE_For_Destination = '/graphql/execute.json/wknd-fly/flight-details-list-for-destination-page-with-path';
 const PUBLISH_GRAPHQL_BASE_For_Destination = 'https://275323-918sangriatortoise.adobeioruntime.net/api/v1/web/dx-excshell-1/flight-details-list';
 
-const AUTHOR_GRAPHQL_BASE_For_Dropdown = '/graphql/execute.json/wknd-fly/flight-source-dropdown';
 const PUBLISH_GRAPHQL_BASE_For_Dropdown = 'https://275323-918sangriatortoise.adobeioruntime.net/api/v1/web/dx-excshell-1/flight-source-dropdown';
 const DEFAULT_FLIGHT_LIST_CONTENT_FRAGMENT_PATH = '/content/dam/wknd-fly/en/fragments/flight-details';
 
@@ -149,9 +146,9 @@ function calculateFlightLengthFromTimes(departureTime, arrivalTime) {
   return `${h}h ${m}m`;
 }
 
-function mapGraphQLItemToFlight(item, isAuthor) {
+function mapGraphQLItemToFlight(item) {
   const imageRef = item?.image || item?.bannerimage;
-  const imageUrl = imageRef?.[isAuthor ? '_authorUrl' : '_publishUrl'] || imageRef?._dynamicUrl || '';
+  const imageUrl = imageRef?.['_publishUrl'] || imageRef?._dynamicUrl || '';
   const id = item?.id?.trim() || item?._path?.replace(/[/]/g, '_') || item?.title || `flight-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
   // Support both CF model names (flightFromShortName, flightPrice, etc.) and alternate names (from, price)
   const from = item?.flightFromShortName ?? item?.from ?? '';
@@ -182,12 +179,9 @@ function mapGraphQLItemToFlight(item, isAuthor) {
 async function fetchFlightsFromGraphQL(from, to) {
   const fromCode = (from || '').toUpperCase();
   const toCode = (to || '').toUpperCase();
-  const isAuthor = isAuthorEnvironment();
   try {
-    const { authorBase, environment } = await getFlightApiConfig();
-    const url = isAuthor
-      ? `${authorBase}${AUTHOR_GRAPHQL_BASE_For_Search};from=${encodeURIComponent(fromCode)};to=${encodeURIComponent(toCode)};path=${flightListPathForGraphQL};ts=${Date.now()}`
-      : `${PUBLISH_GRAPHQL_BASE_For_Search}?environment=${environment}&endpoint=flight-details-list&from=${encodeURIComponent(fromCode)}&to=${encodeURIComponent(toCode)}&path=${flightListPathForGraphQL}&time=${Date.now()}`;
+    const { environment } = await getFlightApiConfig();
+    const url = `${PUBLISH_GRAPHQL_BASE_For_Search}?environment=${environment}&endpoint=flight-details-list&from=${encodeURIComponent(fromCode)}&to=${encodeURIComponent(toCode)}&path=${flightListPathForGraphQL}&time=${Date.now()}`;
     const response = await fetch(url, {
       method: 'GET',
       headers: { 'Content-Type': 'application/json' },
@@ -200,7 +194,7 @@ async function fetchFlightsFromGraphQL(from, to) {
       payload?.data?.flight_details_List?.items ||
       payload?.data?.flightDetails_List?.items ||
       [];
-    return items.map((it) => mapGraphQLItemToFlight(it, isAuthor));
+    return items.map((it) => mapGraphQLItemToFlight(it));
   } catch (e) {
     console.warn('Flights GraphQL fetch failed:', e);
     return [];
@@ -210,13 +204,10 @@ async function fetchFlightsFromGraphQL(from, to) {
 /** @param {string} destination - Airport code (e.g. ORD, LHR). GraphQL filters by this code. */
 async function fetchFlightsForDestination(destination) {
   if (!destination || !String(destination).trim()) return [];
-  const isAuthor = isAuthorEnvironment();
   const encoded = encodeURIComponent(String(destination).trim());
   try {
-    const { authorBase, environment } = await getFlightApiConfig();
-    const url = isAuthor
-      ? `${authorBase}${AUTHOR_GRAPHQL_BASE_For_Destination};to=${encoded};path=${flightListPathForGraphQL};ts=${Date.now()}`
-      : `${PUBLISH_GRAPHQL_BASE_For_Destination}?environment=${environment}&endpoint=flight-details-list-for-destination-page&to=${encoded}&path=${flightListPathForGraphQL}&time=${Date.now()}`;
+    const { environment } = await getFlightApiConfig();
+    const url = `${PUBLISH_GRAPHQL_BASE_For_Destination}?environment=${environment}&endpoint=flight-details-list-for-destination-page&to=${encoded}&path=${flightListPathForGraphQL}&time=${Date.now()}`;
     const response = await fetch(url, {
       method: 'GET',
       headers: { 'Content-Type': 'application/json' },
@@ -229,21 +220,18 @@ async function fetchFlightsForDestination(destination) {
       payload?.data?.flight_details_list_for_destination_page?.items ||
       payload?.data?.flightDetailsList?.items ||
       [];
-    return items.map((it) => mapGraphQLItemToFlight(it, isAuthor));
+    return items.map((it) => mapGraphQLItemToFlight(it));
   } catch (e) {
     console.warn('Destination flights GraphQL fetch failed:', e);
     return [];
   }
 }
 
-function normalizeContentFragmentPath(path, isAuthor) {
+function normalizeContentFragmentPath(path) {
   if (!path || typeof path !== 'string') return '';
   let normalizedPath = path.trim();
   if (typeof window !== 'undefined' && window.location?.origin) {
     normalizedPath = normalizedPath.replace(window.location.origin, '');
-  }
-  if (isAuthor) {
-    normalizedPath = normalizedPath.replace(/\.html$/i, '');
   }
   return normalizedPath;
 }
@@ -300,12 +288,9 @@ function extractAirportsFromDropdownPayload(payload) {
 
 async function fetchAirportsFromGraphQL(contentFragmentPath) {
   if (!contentFragmentPath) return [];
-  const isAuthor = isAuthorEnvironment();
   try {
-    const { authorBase, environment } = await getFlightApiConfig();
-    const url = isAuthor
-      ? `${authorBase}${AUTHOR_GRAPHQL_BASE_For_Dropdown};path=${contentFragmentPath};ts=${Date.now()}`
-      : `${PUBLISH_GRAPHQL_BASE_For_Dropdown}?environment=${environment}&path=${contentFragmentPath}&time=${Date.now()}`;
+    const { environment } = await getFlightApiConfig();
+    const url = `${PUBLISH_GRAPHQL_BASE_For_Dropdown}?environment=${environment}&path=${contentFragmentPath}&time=${Date.now()}`;
     const response = await fetch(url, {
       method: 'GET',
       headers: { 'Content-Type': 'application/json' },
@@ -329,19 +314,11 @@ async function fetchAirportsFromGraphQL(contentFragmentPath) {
 const LIVE_CHECKOUT_PATH = '/en/checkout';
 let configuredCheckoutPath = null;
 
-function getAuthorCheckoutPath() {
-  const pathname = window.location.pathname;
-  const enIndex = pathname.indexOf('/en/');
-  if (enIndex !== -1) return pathname.slice(0, enIndex + 4) + 'checkout.html';
-  if (pathname.endsWith('/en')) return pathname + '/checkout.html';
-  return '/en/checkout.html';
-}
 
 export function getCheckoutPath() {
   if (configuredCheckoutPath) return normalizeAemPath(configuredCheckoutPath);
   if (typeof window === 'undefined') return LIVE_CHECKOUT_PATH;
-  const isAuthor = window.location.hostname.includes('author') || window.location.hostname.includes('adobeaemcloud');
-  return isAuthor ? getAuthorCheckoutPath() : LIVE_CHECKOUT_PATH;
+  return LIVE_CHECKOUT_PATH;
 }
 
 export function getSelectedFlights() {
@@ -634,20 +611,19 @@ function handleFlightSelect(flight) {
 // Main decorate function
 export default async function decorate(block) {
   const config = readBlockConfig(block) || {};
-  const isAuthor = isAuthorEnvironment();
 
   configuredCheckoutPath = config.checkoutpath || config['checkoutpath'] || null;
 
   let flightDropdownContentFragmentPath = null;
   if(config.flightdropdowncontentfragment || config['flightdropdowncontentfragment']) {
     flightDropdownContentFragmentPath = config.flightdropdowncontentfragment ?? config['flightdropdowncontentfragment'];
-    flightDropdownContentFragmentPath = normalizeContentFragmentPath(flightDropdownContentFragmentPath, isAuthor);
+    flightDropdownContentFragmentPath = normalizeContentFragmentPath(flightDropdownContentFragmentPath);
   }
 
   let flightListContentFragmentPath = null;
   if(config.flightlistcontentfragment || config['flightlistcontentfragment']) {
     flightListContentFragmentPath = config.flightlistcontentfragment ?? config['flightlistcontentfragment'];
-    flightListContentFragmentPath = normalizeContentFragmentPath(flightListContentFragmentPath, isAuthor);
+    flightListContentFragmentPath = normalizeContentFragmentPath(flightListContentFragmentPath);
   }
   flightListPathForGraphQL = flightListContentFragmentPath || DEFAULT_FLIGHT_LIST_CONTENT_FRAGMENT_PATH;
 

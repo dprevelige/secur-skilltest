@@ -6,13 +6,13 @@ import { syncFormDataLayer, DEFAULT_FORM_FIELD_MAP, attachLiveFormSync, submitTo
 function applyButtonConfigToSubmitButton(block, config) {
   const submitButton = block.querySelector("form button[type='submit']");
   if (!submitButton) return;
-  const eventType = config.buttoneventtype ?? config['button-event-type'];
+  const eventType = config['event-type'];
   if (eventType && String(eventType).trim()) submitButton.dataset.buttonEventType = String(eventType).trim();
-  const webhookUrl = config.buttonwebhookurl ?? config['button-webhook-url'];
+  const webhookUrl = config['webhook-url'];
   if (webhookUrl && String(webhookUrl).trim()) submitButton.dataset.buttonWebhookUrl = String(webhookUrl).trim();
-  const formId = config.buttonformid ?? config['button-form-id'];
+  const formId = config['form-id'];
   if (formId && String(formId).trim()) submitButton.dataset.buttonFormId = String(formId).trim();
-  const buttonData = config.buttondata ?? config['button-data'];
+  const buttonData = config['data-url'];
   if (buttonData && String(buttonData).trim()) submitButton.dataset.buttonData = String(buttonData).trim();
 }
 
@@ -37,7 +37,7 @@ export default async function decorate(block) {
   const signInBtnText = config.signInBtnText ?? config['sign-in-btn-text'] ?? 'SIGN IN';
 
   // Set authorable redirect URLs
-  const signInRedirectUrl = normalizeAemPath(config['sign-in-redirect-url']);
+  const signInRedirectUrl = normalizeAemPath(config.redirect);
   block.dataset.signInRedirectUrl = signInRedirectUrl;
 
   // Set authorable create account URL

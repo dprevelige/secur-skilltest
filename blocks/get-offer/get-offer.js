@@ -44,13 +44,9 @@ function showToast(message) {
 
 export default async function decorate(block) {
   const config = readBlockConfig(block) || {};
-  const rows = [...block.children];
-  const placeholder = config.placeholder?.trim() || rows[0]?.textContent?.trim() || 'me@adobetest.com';
-  const buttonLabel = config['button-label']?.trim()
-    || config.buttonLabel?.trim()
-    || rows[1]?.textContent?.trim()
-    || 'Get offer';
-  const toastMessage = (config['toast-message'] ?? config.toastmessage ?? rows[2]?.textContent ?? '').trim();
+  const placeholder = config.placeholder?.trim() || 'me@adobetest.com';
+  const buttonLabel = config['button-label']?.trim() || 'Get offer';
+  const toastMessage = (config['success-message'] ?? '').trim();
 
   block.innerHTML = '';
 

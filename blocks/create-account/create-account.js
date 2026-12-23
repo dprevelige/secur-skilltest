@@ -18,16 +18,16 @@ function withConditionalClasses(baseClassName, isVisible) {
 function applyButtonConfigToSubmitButton(block, config) {
   const submitButton = block.querySelector("form button[type='submit']");
   if (!submitButton) return;
-  const eventType = config.buttoneventtype;
+  const eventType = config['event-type'];
   const normalizedEvent = eventType && String(eventType).trim();
   if (normalizedEvent) submitButton.dataset.buttonEventType = normalizedEvent;
-  const webhookUrl = config.buttonwebhookurl;
+  const webhookUrl = config['webhook-url'];
   if (webhookUrl && String(webhookUrl).trim()) submitButton.dataset.buttonWebhookUrl = String(webhookUrl).trim();
-  const formId = config.buttonformid;
+  const formId = config['form-id'];
   if (formId && String(formId).trim()) submitButton.dataset.buttonFormId = String(formId).trim();
-  const buttonData = config.buttondata;
+  const buttonData = config['data-url'];
   if (buttonData && String(buttonData).trim()) submitButton.dataset.buttonData = String(buttonData).trim();
-  submitButton.textContent = config.createaccountbuttontext?.trim() || 'Submit'
+  submitButton.textContent = config['button-text']?.trim() || 'Submit'
 }
 
 function clearProductObject() {
@@ -40,14 +40,14 @@ function clearProductObject() {
 //  BINJI WIZARD FORM DEFINITION
 // ============================================================
 function buildBinjiWizardFormDef(config = {}) {
-  const showCreditCard            = isTruthy(config.showcreditcard);
-  const showLoyaltyProgram        = isTruthy(config.showloyaltyprogram);
-  const showCommunicationPrefs    = config.showcommunicationpreferences !== undefined
-    ? isTruthy(config.showcommunicationpreferences) : true;
-  const showAddress               = config.showaddress !== undefined
-    ? isTruthy(config.showaddress) : true;
-  const showDateOfBirth           = config.showdateofbirth !== undefined
-    ? isTruthy(config.showdateofbirth) : true;
+  const showCreditCard            = isTruthy(config['show-credit-card']);
+  const showLoyaltyProgram        = isTruthy(config['show-loyalty-program']);
+  const showCommunicationPrefs    = config['show-communication-preferences'] !== undefined
+    ? isTruthy(config['show-communication-preferences']) : true;
+  const showAddress               = config['show-address'] !== undefined
+    ? isTruthy(config['show-address']) : true;
+  const showDateOfBirth           = config['show-date-of-birth'] !== undefined
+    ? isTruthy(config['show-date-of-birth']) : true;
   const variant = normalizeVariant(config.variant);
   const isBinjiVariant = variant === 'binji';
 
@@ -172,16 +172,16 @@ function buildCreateAccountFormDef(config = {}) {
   const isExpNewsVariant  = variant === 'expnews' || document.body.classList.contains('expnews-theme');
 
   const isWizard                   = normalizeVariant(config['form-layout']) === 'wizard';
-  const showCreditCard             = isTruthy(config.showcreditcard);
-  const showLoyaltyProgram         = isTruthy(config.showloyaltyprogram);
-  const showPrivacyPolicy          = isTruthy(config.showprivacypolicy);
-  const showCommunicationPreferences = config.showcommunicationpreferences !== undefined
-    ? isTruthy(config.showcommunicationpreferences) : true;
-  const showAddress                = config.showaddress !== undefined
-    ? isTruthy(config.showaddress) : true;
-  const showDateOfBirth            = config.showdateofbirth !== undefined
-    ? isTruthy(config.showdateofbirth) : true;
-  const formHeading                = config.createaccounttitle;
+  const showCreditCard             = isTruthy(config['show-credit-card']);
+  const showLoyaltyProgram         = isTruthy(config['show-loyalty-program']);
+  const showPrivacyPolicy          = isTruthy(config['show-privacy-policy']);
+  const showCommunicationPreferences = config['show-communication-preferences'] !== undefined
+    ? isTruthy(config['show-communication-preferences']) : true;
+  const showAddress                = config['show-address'] !== undefined
+    ? isTruthy(config['show-address']) : true;
+  const showDateOfBirth            = config['show-date-of-birth'] !== undefined
+    ? isTruthy(config['show-date-of-birth']) : true;
+  const formHeading                = config.title;
 
   const shoeSizes      = ['', '36', '37', '38', '39', '40', '41', '42', '43', '44', '45'];
   const shirtSizes     = ['', 's', 'm', 'l', 'xl', 'xxl'];
@@ -415,12 +415,12 @@ function attachBinjiSubmitHandler(block, config) {
       syncFormDataLayer(form, DEFAULT_FORM_FIELD_MAP);
 
       const submitButton = form.querySelector("button[type='submit']");
-      const webhookUrl   = submitButton?.dataset?.buttonWebhookUrl || config.buttonwebhookurl;
+      const webhookUrl   = submitButton?.dataset?.buttonWebhookUrl || config['webhook-url'];
       if (webhookUrl) await submitToWebhook(form, webhookUrl, 'registration-wizard');
 
-      if (config.buttoneventtype) dispatchCustomEvent(config.buttoneventtype);
+      if (config['event-type']) dispatchCustomEvent(config['event-type']);
 
-      const url = normalizeAemPath(config.redirecturl || config.redirectUrl);
+      const url = normalizeAemPath(config.redirect);
       if (url) {
         if (submitButton) submitButton.textContent = 'Welcome to Binji+';
         setTimeout(() => { window.location.href = url; }, 1500);
@@ -440,7 +440,7 @@ function attachCreateAccountSubmitHandler(block, config) {
 
   const variant = normalizeVariant(config.variant);
   const isWkndFlyVariant = variant === 'wknd-fly';
-  const redirectUrl = config.redirecturl || config.redirectUrl;
+  const redirectUrl = config.redirect;
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -626,6 +626,8 @@ function prePopulateFormFromDataLayer(block) {
 // ============================================================
 export default async function decorate(block) {
   const config  = readBlockConfig(block) || {};
+  config.variant = ['binji', 'luma', 'frescopa', 'wknd-fly', 'halliby', 'bodea', 'expnews']
+    .find((name) => block.classList.contains(name));
   const variant = normalizeVariant(config.variant);
   const isBinjiWizard = variant === 'binji' && normalizeVariant(config['form-layout']) === 'wizard';
 

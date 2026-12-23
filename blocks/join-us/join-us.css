@@ -363,17 +363,3 @@ body.carvelo-theme main .join-us .submit-wrapper button:hover {
     grid-column: 1;
   }
 }
-
-/* Hide button config fields so they don't appear in HTML (same as sign-in) */
-.join-us [data-aue-prop="buttoneventtype"],
-.join-us [data-aue-prop="buttonwebhookurl"],
-.join-us [data-aue-prop="buttonformid"],
-.join-us [data-aue-prop="buttondata"] {
-  display: none !important;
-}
-.join-us div:has(> [data-aue-prop="buttoneventtype"]),
-.join-us div:has(> [data-aue-prop="buttonwebhookurl"]),
-.join-us div:has(> [data-aue-prop="buttonformid"]),
-.join-us div:has(> [data-aue-prop="buttondata"]) {
-  display: none !important;
-}
